@@ -1,9 +1,8 @@
-/** Elysium mark: a simple monogram until an official logo is supplied. */
+/** The Elysium network logo. */
 export function ChainMark({ size = 20 }: { size?: number }) {
   return (
-    <span className="inline-flex shrink-0 items-center justify-center rounded-[5px] font-black text-[#062b26]" style={{ width: size, height: size, fontSize: size * 0.55, background: "#97fce4" }} aria-hidden>
-      E
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/elysium.jpg" alt="" width={size} height={size} className="shrink-0 rounded-full" style={{ width: size, height: size }} />
   );
 }
 
