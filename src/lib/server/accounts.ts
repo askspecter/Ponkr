@@ -88,14 +88,24 @@ export async function requireClub(wallets: (Address | string | undefined)[]) {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/**
+ * Counts one use against a daily free limit. If the store is unavailable (down or rate limited),
+ * the limit is not enforced rather than taking the feature down with it.
+ */
 export async function consume(bucket: string, identity: string, limit: number) {
-  const used = await kvIncr(`usage:${bucket}:${today()}:${identity}`, 2 * 86400);
+  let used: number;
+  try {
+    used = await kvIncr(`usage:${bucket}:${today()}:${identity}`, 2 * 86400);
+  } catch (e) {
+    console.error("[usage] store unavailable, limit not enforced:", (e as Error).message);
+    return { ok: true as const, used: 0, limit };
+  }
   if (used > limit) return { ok: false as const, used: limit, limit };
   return { ok: true as const, used, limit };
 }
 
 export async function usage(bucket: string, identity: string) {
-  return Number(await kvGet(`usage:${bucket}:${today()}:${identity}`, 0));
+  return Number(await kvGet(`usage:${bucket}:${today()}:${identity}`, 0).catch(() => 0));
 }
 
 // ---------- API keys ----------
