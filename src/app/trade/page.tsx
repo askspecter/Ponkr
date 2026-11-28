@@ -8,16 +8,16 @@ import { useLaunches } from "@/components/LiveLaunches";
 import { Progress, TokenAvatar } from "@/components/TokenBits";
 import { useAuth } from "@/hooks/useAuth";
 import { useTxRunner } from "@/hooks/useTxRunner";
-import { EXPLORER } from "@/lib/config";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import { fmtUsd } from "@/lib/format";
 
-const SORTS = [["mcap", "Market cap"], ["progress", "Graduating"], ["latest", "Latest"]] as const;
-const AMOUNTS = ["0.001", "0.005", "0.01"];
+const SORTS = [["trending", "Trending"], ["mcap", "Market cap"], ["latest", "Latest"]] as const;
+const AMOUNTS = ["0.1", "0.5", "1"];
 
 export default function Trade() {
-  const [sort, setSort] = useState<(typeof SORTS)[number][0]>("mcap");
+  const [sort, setSort] = useState<(typeof SORTS)[number][0]>("trending");
   const [amount, setAmount] = useState(AMOUNTS[1]);
-  const { data, isLoading } = useLaunches(sort, 30);
+  const { data, isLoading } = useLaunches(sort, 30, "", true);
   const { address, authenticated } = useAuth();
   const { run, status } = useTxRunner();
   const [pending, setPending] = useState<string>();
@@ -44,23 +44,23 @@ export default function Trade() {
       <PageHeader
         eyebrow="Trade"
         title="One tap buys"
-        description="Buy into active bonding curves with a single confirmation. Pick a size, then tap a token."
+        description="One tap buys on the most active HYPE pairs. Pick a size, then tap a token."
         actions={
           <div className="flex items-center gap-3">
             <span className="label mb-0">Size</span>
-            <Segmented value={amount} options={AMOUNTS.map((a) => [a, `${a} ETH`] as const)} onChange={setAmount} />
+            <Segmented value={amount} options={AMOUNTS.map((a) => [a, `${a} HYPE`] as const)} onChange={setAmount} />
           </div>
         }
       />
       <div className="mb-4"><Segmented value={sort} options={SORTS} onChange={setSort} /></div>
       {msg && (
         <div className={`card mt-4 p-3 text-sm ${msg.ok ? "text-up" : "text-down"}`}>
-          {msg.text} {msg.hash && <a href={`${EXPLORER}/tx/${msg.hash}`} target="_blank" rel="noreferrer" className="underline">view</a>}
+          {msg.text} {msg.hash && <ExplorerLink hash={msg.hash} className="underline">view</ExplorerLink>}
         </div>
       )}
       <div className="mt-4 space-y-2">
         {isLoading && Array.from({ length: 8 }).map((_, i) => <div key={i} className="card h-20 animate-pulse" />)}
-        {data?.items.filter((t) => !t.live.graduated && t.isNative).map((t) => (
+        {data?.items.filter((t) => t.isNative).map((t) => (
           <div key={t.token} className="card flex items-center gap-4 p-3">
             <Link href={`/token/${t.token}`} className="flex min-w-0 flex-1 items-center gap-3">
               <TokenAvatar t={t} size={44} />

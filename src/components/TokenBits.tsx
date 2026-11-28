@@ -27,7 +27,7 @@ export function TokenAvatar({ t, size = 40, src: override }: { t: Pick<TokenView
   );
 }
 
-/** Segmented bonding meter: 20 cells, filled as the curve raises. */
+/** Segmented graduation meter: 20 cells, filled as the price climbs to the graduation line. */
 export function Progress({ pct, graduated }: { pct: number; graduated?: boolean }) {
   const filled = graduated ? 20 : Math.round((pct / 100) * 20);
   return (

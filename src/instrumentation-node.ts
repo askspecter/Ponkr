@@ -1,18 +1,11 @@
-// Node-only startup work: warm the launch index and ranking caches in the background
-// so first page loads are fast. Imported from instrumentation.ts only on the nodejs runtime.
-import { sync } from "./lib/server/indexer";
+// Node-only startup work: warm the token list caches in the background so first page loads
+// are fast. Imported from instrumentation.ts only on the nodejs runtime.
 import { listTokens } from "./lib/server/tokens";
 
 if (!process.env.DISABLE_WARMUP) {
-  setTimeout(async () => {
-    try {
-      await sync({ maxChunks: 200 });
-      await listTokens({ sort: "mcap", limit: 1 });
-      setInterval(() => void sync({ wait: false }), 15_000);
-      setInterval(() => void listTokens({ sort: "mcap", limit: 1 }).catch(() => {}), 60_000);
-      console.log("[kekr] index warm");
-    } catch (e) {
-      console.error("[kekr] warmup failed", e);
-    }
+  setTimeout(() => {
+    const warm = () => Promise.all([listTokens({ sort: "new", limit: 24 }), listTokens({ sort: "mcap", limit: 24 })]).catch(() => {});
+    void warm();
+    setInterval(warm, 60_000);
   }, 1000);
 }

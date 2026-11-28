@@ -26,7 +26,7 @@ export default function Club() {
         <Logo className="mx-auto h-14 w-14" />
         <h1 className="display mt-4 text-4xl font-bold md:text-5xl">Kekr Club</h1>
         <p className="mx-auto mt-2 max-w-xl text-muted">
-          Hold <b className="text-fg">{need.toLocaleString("en-US")} ${CLUB.symbol}</b> and you are in. Club members are the only ones who can launch tokens on Kekr.
+          {live ? <>Hold <b className="text-fg">{need.toLocaleString("en-US")} ${CLUB.symbol}</b> and you are in. Club members are the only ones who can launch tokens on Kekr.</> : <>Club members are the only ones who can launch tokens on Kekr. Membership opens with the official Kekr token, coming soon.</>}
         </p>
       </div>
 
@@ -42,7 +42,7 @@ export default function Club() {
 
         <div className="card-hard border-accent p-8">
           <div className="label text-acid">Club</div>
-          <div className="display text-3xl font-bold">Hold {fmtNum(need, 0)} ${CLUB.symbol}</div>
+          <div className="display text-3xl font-bold">{live ? `Hold ${fmtNum(need, 0)} $${CLUB.symbol}` : "Opening soon"}</div>
           <ul className="mt-6 space-y-2.5 text-sm">
             {perks.map((f) => <li key={f} className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-acid" /> {f}</li>)}
           </ul>
@@ -58,6 +58,11 @@ export default function Club() {
                 <div className="display text-xl font-bold text-acid">You are in the Club.</div>
                 <p className="mt-1 text-sm text-muted">{data.allowlisted ? "Team wallet." : `Holding ${fmtNum(have, 0)} $${CLUB.symbol}.`} Launching is unlocked.</p>
                 <Link href="/launch" className="btn btn-primary mt-4"><Rocket size={16} /> Launch a token</Link>
+              </div>
+            ) : !live ? (
+              <div>
+                <div className="display text-xl font-bold">Opening soon</div>
+                <p className="mt-1 text-sm text-muted">The Club opens with the official Kekr token. Follow @kekr_app on X for the launch.</p>
               </div>
             ) : (
               <div>
@@ -80,7 +85,7 @@ export default function Club() {
 
       <div className="card mt-6 p-6 text-sm text-muted">
         <div className="label">How it works</div>
-        Membership is checked live from your wallet balance. There is nothing to pay or renew: keep {fmtNum(need, 0)} ${CLUB.symbol} in the wallet you sign in with and Club stays on. Drop below and launching locks again.
+        Membership is checked live from your wallet balance. There is nothing to pay or renew: keep the required amount of the official token in the wallet you sign in with and Club stays on. Drop below and launching locks again.
       </div>
     </div>
   );

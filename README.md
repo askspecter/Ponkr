@@ -1,21 +1,22 @@
-# Kekr : AI trading agent & token launchpad (Robinhood Chain)
+# Kekr : AI trading agent & token launchpad (Elysium)
 
 Kekr adalah platform agen AI untuk **riset, trading, dan launch token** lewat chat, dibangun di atas
-kontrak launchpad bonding-curve yang sudah live di **Robinhood Chain** (chain id `4663`).
+kontrak launchpad yang sudah live di **Elysium** (rollup yang settle ke HyperEVM, chain id `99901`, gas HYPE).
+Setiap token punya pool Uniswap v4 sendiri sejak blok pertama, likuiditas launch dikunci permanen, tanpa bonding curve dan tanpa migrasi.
 
 ## Fitur
 
 | Fitur | Lokasi |
 |---|---|
 | Agen AI via chat (Claude + tools on-chain): cari token, quote, buy/sell, launch, portfolio, klaim fee | `/chat`, `src/lib/server/agent.ts` |
-| Launchpad: supply 1B tetap, bonding curve ETH, auto-graduate ke pool Uniswap v4 yang LP-nya dikunci permanen | `/launch` |
-| Launch dari wallet sendiri (+ initial buy anti-snipe) **atau** gas-free (wallet platform yang bayar, fee 100% ke user) | `src/lib/server/tx.ts`, `deployer.ts` |
-| Fee recipient bisa diarahkan ke alamat lain, creator tax 0–10%, opsi buyback | form launch |
-| Daftar launch live dari chain (new / top mcap / mau graduate / graduated / launched via Kekr) + search | `/launches` |
-| Halaman token: chart candlestick, histori trade, panel buy/sell dengan quote & slippage, progress bonding curve, harga pool v4 untuk token graduated | `/token/[address]` |
+| Launchpad: supply 1B, langsung di pool Uniswap v4 dengan likuiditas terkunci, fee trading 1/2/3/5/10%, anti-snipe opsional | `/launch` |
+| Launch dari wallet sendiri (+ first buy di transaksi launch) **atau** gas-free (wallet platform yang kirim, fee creator 100% ke user) | `src/lib/server/tx.ts`, `deployer.ts` |
+| Fee recipient bisa diarahkan ke alamat lain, pilihan fee trading dan jendela anti-snipe | form launch |
+| Daftar token live (trending / new / top mcap / volume / mau graduate / graduated / launched via Kekr) + search | `/launches` |
+| Halaman token: chart candlestick, histori trade, panel buy/sell dengan quote persis dari router, progress graduation, holder | `/token/[address]` |
 | Leaderboard token & creator | `/leaderboard` |
 | Portfolio wallet | `/portfolio` |
-| Dashboard fee creator: sweep & klaim | `/fees` |
+| Dashboard fee creator: klaim per token atau sekaligus | `/fees` |
 | Club berbasis kepemilikan token: hold minimal 1M token resmi. Hanya member Club yang bisa launch (semua channel), plus unlimited chat dan limit API lebih tinggi | `/club`, `src/lib/server/accounts.ts` |
 | API key (login tanda tangan wallet), Agent API (prompt → job → polling), Launch API, endpoint publik | `/api-keys`, `/docs` |
 | Bot X (worker polling mention) | `scripts/x-bot.mjs` |
@@ -35,13 +36,14 @@ Variabel penting (`.env.example`):
   dan saldo kredit. Alternatif: `ANTHROPIC_API_KEY` untuk memanggil Anthropic langsung.
 - LLM Gateway untuk pengguna (`/llm`): marketplace model, endpoint kompatibel OpenAI & Anthropic di `/api/llm/v1`, dibayar dari kredit prabayar.
   Upstream: gateway utama (`LLM_API_KEY`) + marketplace OpenRouter (`OPENROUTER_API_KEY`, 300+ model). Model dirutekan otomatis.
-  Atur `LLM_MARKUP` (margin di atas harga upstream) dan `NEXT_PUBLIC_TREASURY_ADDRESS` (penerima top up ETH).
+  Atur `LLM_MARKUP` (margin di atas harga upstream) dan `NEXT_PUBLIC_TREASURY_ADDRESS` (penerima top up HYPE).
 - `KV_REST_API_URL`, `KV_REST_API_TOKEN` : Redis (Upstash) untuk data permanen. Wajib di Vercel.
 - `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET`: login Privy (email, SMS, X, Farcaster, Telegram) dengan embedded wallet.
   Di dashboard Privy aktifkan metode login tersebut dan tambahkan domain Anda. Tanpa app id, app memakai wallet browser (untuk dev lokal).
 - `PINATA_JWT` : upload logo ke IPFS.
-- `DEPLOYER_PRIVATE_KEY` : wallet platform untuk launch gas-free (isi sedikit ETH di Robinhood Chain). Kosongkan untuk mematikan.
-- `NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS`, `NEXT_PUBLIC_OFFICIAL_TOKEN_SYMBOL`, `NEXT_PUBLIC_CLUB_MIN_HOLD` : token resmi dan syarat Club. Default sudah $KEKR `0xacF1d42DCD5F48C724bE493Bd7cC14b671D1E788` dan 1.000.000, jadi tidak perlu diisi.
+- `DEPLOYER_PRIVATE_KEY` : wallet platform untuk launch gas-free (isi sedikit HYPE di Elysium). Kosongkan untuk mematikan.
+- `NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS`, `NEXT_PUBLIC_OFFICIAL_TOKEN_SYMBOL`, `NEXT_PUBLIC_CLUB_MIN_HOLD` : token resmi dan syarat Club. Saat ini belum ada token resmi, jadi hanya wallet di `CLUB_ALLOWLIST` yang bisa launch. Isi alamat token baru di sini saat sudah live.
+- `NEXT_PUBLIC_EXPLORER_URL` (opsional) : block explorer Elysium. Tanpa ini, link transaksi disembunyikan.
   Selama alamat token resmi belum diisi, hanya wallet di `CLUB_ALLOWLIST` yang dianggap Club, supaya tim bisa me-launch token resmi itu sendiri.
 - Catatan: pembatasan ini berlaku di semua jalur Kekr (web, agen, API, X). Kontrak launchpad di chain sendiri tetap terbuka,
   jadi orang yang memanggil kontrak langsung tanpa Kekr tidak bisa dicegah, dan token itu tidak akan bertanda "Kekr".
@@ -65,16 +67,16 @@ docker build -t kekr . && docker run -p 3000:3000 -v kekr-data:/data --env-file 
 
 Tanpa Redis, semua data disimpan sebagai file JSON di `DATA_DIR` (cocok untuk satu server).
 
-## Cara kerja indexer
+## Sumber data
 
-- Launch dibaca dari event `TokenLaunched` milik factory (alamat kontrak di `src/lib/config.ts`).
-- Factory sudah memancarkan ~900 ribu launch, jadi secara default yang di-index adalah jendela terbaru
-  (`INDEXER_LOOKBACK_BLOCKS`, default 12 juta blok ≈ 14 hari). Token lama tetap bisa dibuka lewat alamatnya
-  (diambil langsung dari chain saat diminta). Set `INDEXER_START_BLOCK` untuk index penuh.
-- `eth_getLogs` dipanggil mentah dengan pemecahan rentang otomatis (RPC membatasi 10k log & 10 juta blok per query).
-- Harga token graduated dibaca dari `slot0` pool Uniswap v4 via `PoolManager.extsload`.
+- Data token (daftar, harga, market cap, trade, candle, holder, wallet, fee creator, statistik) dibaca dari API publik
+  launchpad (read only, tanpa key), dengan cache singkat di server. Kekr sendiri hanya menyimpan token mana yang di-launch lewat Kekr.
+- Quote dan transaksi dibuat langsung ke kontrak: `LaunchLens.tokenView`, `LaunchRouter.quoteExactIn` / `swapExactIn`,
+  `LaunchFactory.launch`, dan `claim` di hook. Alamat ada di `src/lib/config.ts`, ABI di `src/lib/launchpadAbis.ts`.
+- RPC default `https://rpc.montramarkets.xyz` hanya meneruskan transaksi launchpad, transfer HYPE biasa, approval, dan klaim.
+  Transaksi masuk lewat inbox di HyperEVM dan biasanya mendarat dalam 30 detik, satu per wallet.
 
 ## Catatan
 
-- Trading di app hanya untuk fase bonding curve dengan pair ETH. Token graduated diperdagangkan di pool Uniswap v4.
+- Trading di app untuk token yang dipasangkan dengan HYPE. Token dengan pair lain tetap tampil, tapi belum bisa ditrade dari Kekr.
 - Kontrak launchpad belum selesai diaudit menurut dokumentasi resminya. Gunakan dengan risiko sendiri.

@@ -12,7 +12,8 @@ import { SignInButton } from "@/components/Providers";
 import { TokenAvatar } from "@/components/TokenBits";
 import { useAuth } from "@/hooks/useAuth";
 import { useTxRunner } from "@/hooks/useTxRunner";
-import { EXPLORER } from "@/lib/config";
+import { ChainMark } from "@/components/ChainBadge";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import { fmtNum, fmtPrice, fmtUsd, shortAddr, timeAgo } from "@/lib/format";
 import type { TokenView } from "@/lib/types";
 
@@ -24,7 +25,7 @@ interface Position {
   valueEth: number;
   pnl: { pnlUsd: number; pnlPct: number; costUsd: number } | null;
 }
-interface Activity { side: "buy" | "sell"; token: string; symbol: string; name: string; logo: string; eth: number; tokens: number; timestamp: number; txHash: string }
+interface Activity { side: "buy" | "sell"; token: string; symbol: string; name: string; logo: string; eth: number; quoteSymbol: string; tokens: number; timestamp: number; txHash: string }
 interface Overview { address: string; ethUsdPrice: number; eth: { amount: number; valueUsd: number }; positions: Position[]; activity: Activity[]; totalUsd: number; totalPnlUsd: number }
 
 const TABS = [["portfolio", "Portfolio"], ["activity", "Activity"]] as const;
@@ -136,9 +137,8 @@ function WalletHeader({ tabs }: { tabs?: React.ReactNode }) {
 function ChainPill() {
   return (
     <div className="flex items-center gap-2 rounded-md border border-line bg-panel-2 px-3 py-2 text-sm">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/robinhood-chain.png" alt="" className="h-5 w-5 rounded" />
-      Robinhood Chain
+      <ChainMark />
+      Elysium
     </div>
   );
 }
@@ -164,7 +164,7 @@ function Holdings({ data, loading, error }: { data?: Overview; loading: boolean;
   const rows = useMemo(() => {
     if (!data) return [];
     const needle = q.trim().toLowerCase().replace(/^\$/, "");
-    const eth = { kind: "eth" as const, name: "Ethereum", symbol: "ETH", valueUsd: data.eth.valueUsd, amount: data.eth.amount };
+    const eth = { kind: "eth" as const, name: "Hyperliquid", symbol: "HYPE", valueUsd: data.eth.valueUsd, amount: data.eth.amount };
     const toks = data.positions.map((p) => ({ kind: "token" as const, p, name: p.token.name, symbol: p.token.symbol, valueUsd: p.valueUsd, amount: p.amount }));
     return [eth, ...toks].filter((r) => (showSmall || r.valueUsd >= 1 || r.kind === "eth") && (!needle || `${r.name} ${r.symbol}`.toLowerCase().includes(needle)));
   }, [data, q, showSmall]);
@@ -203,7 +203,7 @@ function Holdings({ data, loading, error }: { data?: Overview; loading: boolean;
             <>
               <div className="flex min-w-0 items-center gap-3">
                 {r.kind === "eth" ? (
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line bg-panel-2 font-bold">Ξ</div>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line bg-panel-2 text-[11px] font-black">HYPE</div>
                 ) : (
                   <TokenAvatar t={r.p.token} size={36} />
                 )}
@@ -231,7 +231,7 @@ function Holdings({ data, loading, error }: { data?: Overview; loading: boolean;
           <p className="border-t border-line/60 px-4 py-6 text-center text-sm text-muted">No launchpad tokens yet. <Link href="/launches" className="text-fg underline decoration-accent underline-offset-4">Discover tokens</Link></p>
         )}
       </div>
-      <p className="mono mt-3 text-[11px] text-muted">PnL counts trades made on the bonding curve, including fees.</p>
+      <p className="mono mt-3 text-[11px] text-muted">PnL counts trades made in each token&apos;s pool, including fees.</p>
     </div>
   );
 }
@@ -252,10 +252,10 @@ function ActivityList({ data, loading }: { data?: Overview; loading: boolean }) 
             <div className="mono mt-0.5 text-xs text-muted">{fmtNum(a.tokens)} tokens · {timeAgo(a.timestamp)}</div>
           </div>
           <div className="text-right">
-            <div className={`mono text-sm font-semibold ${a.side === "buy" ? "text-fg" : "text-up"}`}>{a.side === "buy" ? "-" : "+"}{a.eth.toFixed(5)} ETH</div>
+            <div className={`mono text-sm font-semibold ${a.side === "buy" ? "text-fg" : "text-up"}`}>{a.side === "buy" ? "-" : "+"}{fmtNum(a.eth, 5)} {a.quoteSymbol}</div>
             <div className="mono text-[11px] text-muted">{fmtUsd(a.eth * data.ethUsdPrice)}</div>
           </div>
-          <a href={`${EXPLORER}/tx/${a.txHash}`} target="_blank" rel="noreferrer" aria-label="View transaction" className="text-muted hover:text-acid"><ExternalLink size={15} /></a>
+          <ExplorerLink hash={a.txHash} className="text-muted hover:text-acid"><ExternalLink size={15} /></ExplorerLink>
         </div>
       ))}
     </div>
@@ -283,7 +283,7 @@ function DepositModal({ open, onClose, address }: { open: boolean; onClose: () =
           {copied ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy address</>}
         </button>
         <p className="mt-4 text-center text-xs leading-relaxed text-muted">
-          Send ETH or launchpad tokens on <b className="text-fg">Robinhood Chain</b> (chain ID 4663) only. Assets sent on other networks will not arrive.
+          Send HYPE or launchpad tokens on <b className="text-fg">Elysium</b> (chain ID 99901) only. Assets sent on other networks, including HyperEVM, will not arrive here.
         </p>
       </div>
     </Modal>
@@ -293,12 +293,12 @@ function DepositModal({ open, onClose, address }: { open: boolean; onClose: () =
 function SendModal({ open, onClose, data }: { open: boolean; onClose: () => void; data?: Overview }) {
   const qc = useQueryClient();
   const { run, status, reset } = useTxRunner();
-  const [asset, setAsset] = useState("ETH");
+  const [asset, setAsset] = useState("HYPE");
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [err, setErr] = useState<string>();
   const pos = data?.positions.find((p) => p.token.token === asset);
-  const max = asset === "ETH" ? Math.max(0, (data?.eth.amount ?? 0) - 0.00002) : (pos?.amount ?? 0);
+  const max = asset === "HYPE" ? Math.max(0, (data?.eth.amount ?? 0) - 0.01) : (pos?.amount ?? 0);
   const busy = status.state === "signing" || status.state === "pending";
 
   async function send() {
@@ -309,8 +309,8 @@ function SendModal({ open, onClose, data }: { open: boolean; onClose: () => void
     if (!n || n <= 0) return setErr("Enter an amount.");
     if (n > max * 1.000001) return setErr("Amount is more than your balance.");
     try {
-      if (asset === "ETH") {
-        await run([{ to: to as Address, data: "0x", value: parseEther(amount as `${number}`).toString(), description: `Send ${amount} ETH` }]);
+      if (asset === "HYPE") {
+        await run([{ to: to as Address, data: "0x", value: parseEther(amount as `${number}`).toString(), description: `Send ${amount} HYPE` }]);
       } else {
         const value = parseUnits(amount, 18);
         await run([{ to: asset as Address, data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to as Address, value] }), value: "0", description: `Send ${amount} $${pos?.token.symbol}` }]);
@@ -327,7 +327,7 @@ function SendModal({ open, onClose, data }: { open: boolean; onClose: () => void
       <label className="block">
         <span className="label">Asset</span>
         <select className="input" value={asset} onChange={(e) => { setAsset(e.target.value); setAmount(""); }}>
-          <option value="ETH">ETH · {(data?.eth.amount ?? 0).toFixed(5)}</option>
+          <option value="HYPE">HYPE · {(data?.eth.amount ?? 0).toFixed(4)}</option>
           {data?.positions.map((p) => <option key={p.token.token} value={p.token.token}>${p.token.symbol} · {fmtNum(p.amount)}</option>)}
         </select>
       </label>
@@ -336,15 +336,15 @@ function SendModal({ open, onClose, data }: { open: boolean; onClose: () => void
         <input className="input mono" placeholder="0x…" value={to} onChange={(e) => setTo(e.target.value.trim())} />
       </label>
       <label className="mt-4 block">
-        <span className="label flex justify-between"><span>Amount</span><button type="button" className="text-acid" onClick={() => setAmount(asset !== "ETH" && pos ? formatUnits(BigInt(pos.balance), 18) : max.toFixed(6))}>Max</button></span>
+        <span className="label flex justify-between"><span>Amount</span><button type="button" className="text-acid" onClick={() => setAmount(asset !== "HYPE" && pos ? formatUnits(BigInt(pos.balance), 18) : max.toFixed(6))}>Max</button></span>
         <input className="input" inputMode="decimal" placeholder="0.0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
       </label>
       <button className="btn btn-primary mt-5 w-full" disabled={busy} onClick={send}>
         {status.state === "signing" ? "Confirm in wallet" : status.state === "pending" ? "Sending" : "Send"}
       </button>
-      {status.state === "done" && <a className="mt-3 block text-center text-sm text-up underline" href={`${EXPLORER}/tx/${status.hash}`} target="_blank" rel="noreferrer">Sent. View transaction</a>}
+      {status.state === "done" && <ExplorerLink hash={status.hash} className="mt-3 block text-center text-sm text-up underline" fallback="Sent.">Sent. View transaction</ExplorerLink>}
       {err && <p className="mt-3 text-center text-sm text-down">{err}</p>}
-      <p className="mt-4 text-center text-xs text-muted">Transfers on Robinhood Chain cannot be reversed. Double check the recipient.</p>
+      <p className="mt-4 text-center text-xs text-muted">Transfers on Elysium cannot be reversed. Double check the recipient.</p>
     </Modal>
   );
 }
@@ -364,7 +364,7 @@ function SwapModal({ open, onClose, data, address }: { open: boolean; onClose: (
     enabled: open && side === "buy" && search.trim().length > 1,
     queryFn: async () => ((await (await fetch(`/api/launches?q=${encodeURIComponent(search.trim())}&limit=6`)).json()) as { items: TokenView[] }).items,
   });
-  const sellable = (data?.positions ?? []).filter((p) => !p.token.live.graduated && p.token.isNative);
+  const sellable = (data?.positions ?? []).filter((p) => p.token.isNative);
   const pos = picked ? data?.positions.find((p) => p.token.token === picked.token) : undefined;
 
   const quote = useQuery({
@@ -401,7 +401,7 @@ function SwapModal({ open, onClose, data, address }: { open: boolean; onClose: (
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-md bg-panel-2 p-1">
         {(["buy", "sell"] as const).map((s) => (
           <button key={s} onClick={() => { setSide(s); setPicked(undefined); setAmount(""); setErr(undefined); }} className={`rounded py-2 text-sm font-semibold ${side === s ? (s === "buy" ? "bg-up text-black" : "bg-down text-black") : "text-muted"}`}>
-            {s === "buy" ? "ETH → Token" : "Token → ETH"}
+            {s === "buy" ? "HYPE → Token" : "Token → HYPE"}
           </button>
         ))}
       </div>
@@ -416,7 +416,7 @@ function SwapModal({ open, onClose, data, address }: { open: boolean; onClose: (
               <input className="input pl-9" placeholder="Search a token to buy" value={search} onChange={(e) => setSearch(e.target.value)} autoFocus />
             </label>
             <div className="mt-2 space-y-1">
-              {results.data?.filter((t) => !t.live.graduated && t.isNative).map((t) => (
+              {results.data?.filter((t) => t.isNative).map((t) => (
                 <button key={t.token} onClick={() => setPicked(t)} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-panel-2">
                   <TokenAvatar t={t} size={30} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t.name} <span className="mono text-xs font-normal text-muted">${t.symbol}</span></span>
@@ -430,7 +430,7 @@ function SwapModal({ open, onClose, data, address }: { open: boolean; onClose: (
         <PickedToken t={picked} onClear={() => setPicked(undefined)} />
       ) : (
         <div className="space-y-1">
-          {!sellable.length && <p className="py-4 text-center text-sm text-muted">No tokens to sell on the bonding curve.</p>}
+          {!sellable.length && <p className="py-4 text-center text-sm text-muted">No HYPE paired tokens to sell.</p>}
           {sellable.map((p) => (
             <button key={p.token.token} onClick={() => setPicked(p.token)} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-panel-2">
               <TokenAvatar t={p.token} size={30} />
@@ -445,21 +445,21 @@ function SwapModal({ open, onClose, data, address }: { open: boolean; onClose: (
         <>
           <label className="mt-4 block">
             <span className="label flex justify-between">
-              <span>{side === "buy" ? "You pay (ETH)" : `You sell ($${picked.symbol})`}</span>
-              <button type="button" className="text-acid" onClick={() => setAmount(side === "buy" ? String(Math.max(0, (data?.eth.amount ?? 0) - 0.0002).toFixed(6)) : pos ? formatUnits(BigInt(pos.balance), 18) : "0")}>Max</button>
+              <span>{side === "buy" ? "You pay (HYPE)" : `You sell ($${picked.symbol})`}</span>
+              <button type="button" className="text-acid" onClick={() => setAmount(side === "buy" ? String(Math.max(0, (data?.eth.amount ?? 0) - 0.01).toFixed(6)) : pos ? formatUnits(BigInt(pos.balance), 18) : "0")}>Max</button>
             </span>
             <input className="input text-lg" inputMode="decimal" placeholder="0.0" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
           </label>
           <div className="mt-3 flex justify-between text-sm">
             <span className="text-muted">You receive (est.)</span>
-            <span className="mono">{quote.data ? (side === "buy" ? `${fmtNum(out)} $${picked.symbol}` : `${out.toFixed(6)} ETH`) : "n/a"}</span>
+            <span className="mono">{quote.data ? (side === "buy" ? `${fmtNum(out)} $${picked.symbol}` : `${out.toFixed(6)} HYPE`) : "n/a"}</span>
           </div>
           <button className="btn btn-primary mt-5 w-full" disabled={busy} onClick={swap}>
             {status.state === "signing" ? "Confirm in wallet" : status.state === "pending" ? "Swapping" : side === "buy" ? `Buy $${picked.symbol}` : `Sell $${picked.symbol}`}
           </button>
         </>
       )}
-      {status.state === "done" && <a className="mt-3 block text-center text-sm text-up underline" href={`${EXPLORER}/tx/${status.hash}`} target="_blank" rel="noreferrer">Done. View transaction</a>}
+      {status.state === "done" && <ExplorerLink hash={status.hash} className="mt-3 block text-center text-sm text-up underline" fallback="Done.">Done. View transaction</ExplorerLink>}
       {(err || quote.error) && <p className="mt-3 text-center text-sm text-down">{err || (quote.error as Error).message}</p>}
     </Modal>
   );

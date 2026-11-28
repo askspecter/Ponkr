@@ -9,7 +9,7 @@ export default function Page() {
       <PageHeader
         eyebrow="Launch"
         title="Launch a token"
-        description={<>One billion fixed supply, a fair bonding curve, and automatic graduation to a locked Uniswap v4 pool. Prefer to talk it through? Ask the <a href="/chat" className="text-fg underline decoration-accent underline-offset-4">agent</a>.</>}
+        description={<>One billion supply, all of it in its own Uniswap v4 pool with the launch liquidity locked forever. It trades from the first block. Prefer to talk it through? Ask the <a href="/chat" className="text-fg underline decoration-accent underline-offset-4">agent</a>.</>}
       />
       <LaunchForm />
     </PageShell>

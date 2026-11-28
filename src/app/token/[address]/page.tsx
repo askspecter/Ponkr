@@ -8,7 +8,7 @@ export async function generateMetadata({ params }: { params: Promise<{ address: 
   const t = await Promise.race([tokenSummary(address).catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), 2500))]);
   if (!t) return { title: "Token" };
   const title = `${t.name} ($${t.symbol})`;
-  const description = t.description || `Trade $${t.symbol} on Kekr, the AI trading agent and token launchpad on Robinhood Chain.`;
+  const description = t.description || `Trade $${t.symbol} on Kekr, the AI trading agent and token launchpad on Elysium.`;
   return { title, description, openGraph: { title, description }, twitter: { title, description } };
 }
 

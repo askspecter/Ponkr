@@ -1,17 +1,17 @@
 import "server-only";
 import { addRule, autopilotEnabled, autopilotOverview, autopilotWallet, cancelRule, describeRule } from "./autopilot";
 import Anthropic from "@anthropic-ai/sdk";
-import { formatUnits, getAddress, isAddress, parseEther, parseUnits, type Address } from "viem";
-import { BRAND, CLUB, EXPLORER } from "../config";
+import { formatUnits, getAddress, isAddress, parseEther, parseUnits, type Address, type Hex } from "viem";
+import { BRAND, CLUB, NATIVE_SYMBOL, txUrl } from "../config";
 import { fmtNum } from "../format";
 import { deployerEnabled, sponsoredLaunch } from "./deployer";
 import { requireClub } from "./accounts";
-import { allLaunches, markViaApp } from "./indexer";
+import { markViaApp } from "./indexer";
 import { pinFile, pinFromUrl } from "./ipfs";
-import { ethUsd } from "./price";
+import { nativeUsd } from "./price";
 import { rpc } from "./rpc";
-import { creatorFees, listTokens, resolveToken, tokenDetail, walletHoldings, type TokenView } from "./tokens";
-import { buildBuy, buildClaim, buildLaunch, buildSell, buildSweep, quote, type TxRequest } from "./tx";
+import { creatorFees, listTokens, platformStats, resolveToken, tokenDetail, walletHoldings, type TokenView } from "./tokens";
+import { buildBuy, buildClaim, buildLaunch, buildSell, quote, type TxRequest } from "./tx";
 import { tokenAbi } from "../abis";
 
 export type Channel = "web" | "api" | "x";
@@ -88,12 +88,12 @@ async function callModel(system: string, messages: Anthropic.MessageParam[]): Pr
 const tools: Anthropic.Tool[] = [
   {
     name: "search_tokens",
-    description: "Search launchpad tokens by name, ticker or address, or list them. sort: latest (most recent launches), mcap (largest market cap), progress (closest to graduating), graduated, app (launched via this app).",
+    description: "Search launchpad tokens by name, ticker or address, or list them. sort: trending (default, moving now), latest (most recent launches), mcap (largest market cap), volume (24h volume), progress (closest to the graduation line), graduated, app (launched via Kekr).",
     input_schema: {
       type: "object",
       properties: {
         query: { type: "string", description: "Optional name/ticker/address filter" },
-        sort: { type: "string", enum: ["latest", "mcap", "progress", "graduated", "app"] },
+        sort: { type: "string", enum: ["trending", "latest", "mcap", "volume", "progress", "graduated", "app"] },
         limit: { type: "integer", minimum: 1, maximum: 20 },
       },
       required: [],
@@ -101,12 +101,12 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: "get_token",
-    description: "Get full details for one token: price, market cap, bonding-curve progress, 24h volume, fees, creator, socials, recent trades.",
+    description: "Get full details for one token: price, market cap, progress to the graduation line, 24h volume, holders, fee, creator, socials, recent trades.",
     input_schema: { type: "object", properties: { token: { type: "string", description: "Ticker like $FOO or 0x address" } }, required: ["token"] },
   },
   {
     name: "quote_trade",
-    description: "Quote a buy (amount in ETH) or sell (amount in tokens, or percent like '50%' of the user's balance) without executing.",
+    description: "Quote a buy (amount in HYPE) or sell (amount in tokens, or percent like '50%' of the user's balance) without executing.",
     input_schema: {
       type: "object",
       properties: { token: { type: "string" }, side: { type: "string", enum: ["buy", "sell"] }, amount: { type: "string" } },
@@ -115,7 +115,7 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: "trade",
-    description: "Prepare a buy or sell for the user's connected wallet to sign. Buy amount is in ETH (or '$25' in USD). Sell amount is in tokens or a percentage such as '100%'. Only available when the user has a wallet connected.",
+    description: "Prepare a buy or sell for the user's connected wallet to sign. Buy amount is in HYPE (or '$25' in USD). Sell amount is in tokens or a percentage such as '100%'. Only available when the user has a wallet connected.",
     input_schema: {
       type: "object",
       properties: {
@@ -129,7 +129,7 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: "launch_token",
-    description: "Launch a new token on the bonding-curve launchpad. Supply is fixed at 1B. A logo is required: use the user's attached image, an image URL they provide, or set generate_logo=true to create a simple generated logo. mode 'wallet' prepares a transaction for the user's connected wallet (supports an initial buy); mode 'sponsored' deploys from the platform wallet for free and sends 100% of creator fees to fee_recipient.",
+    description: "Launch a new token on the Kekr launchpad. Supply is 1B and all of it goes into a Uniswap v4 pool with liquidity locked forever; it trades from the first block. A logo is required: use the user's attached image, an image URL they provide, or set generate_logo=true to create a simple generated logo. mode 'wallet' prepares a transaction for the user's connected wallet (supports an initial buy); mode 'sponsored' deploys from the platform wallet for free and sends 100% of creator fees to fee_recipient.",
     input_schema: {
       type: "object",
       properties: {
@@ -139,8 +139,9 @@ const tools: Anthropic.Tool[] = [
         image_url: { type: "string", description: "ipfs:// or https URL of the logo" },
         generate_logo: { type: "boolean" },
         fee_recipient: { type: "string", description: "Address that receives creator fees. Defaults to the user's wallet." },
-        creator_tax_percent: { type: "number", minimum: 0, maximum: 10, description: "Extra creator tax on every trade, default 1%" },
-        initial_buy_eth: { type: "string", description: "Optional ETH to buy at launch (wallet mode only)" },
+        fee_percent: { type: "number", enum: [1, 2, 3, 5, 10], description: "Trading fee on every trade, default 1%. The creator earns part of it." },
+        anti_snipe_seconds: { type: "number", enum: [0, 5, 10, 30, 60, 300, 900, 1800], description: "Optional anti-snipe window: buys pay up to 99% at launch, falling to the fee. Default 0 (off)." },
+        initial_buy_hype: { type: "string", description: "Optional HYPE to buy at launch (wallet mode only)" },
         mode: { type: "string", enum: ["wallet", "sponsored"] },
         twitter: { type: "string" },
         telegram: { type: "string" },
@@ -151,12 +152,12 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: "get_portfolio",
-    description: "Get ETH balance and launchpad token holdings with USD values for an address (defaults to the user's wallet).",
+    description: "Get HYPE balance and launchpad token holdings with USD values for an address (defaults to the user's wallet).",
     input_schema: { type: "object", properties: { address: { type: "string" } }, required: [] },
   },
   {
     name: "autopilot",
-    description: "Kekr Autopilot runs trades for the user automatically from their separate Autopilot wallet, within a daily ETH limit. action=list shows the Autopilot wallet, balance and rules. action=create adds a rule: kind=buy (token, eth_amount, metric, op, value), kind=sell (token, percent, metric, op, value) or kind=follow (creator, eth_amount, max_buys: buy every token this creator launches). metric is mcapUsd, priceUsd or progress (curve %, 0 to 100); op is lte (falls to) or gte (reaches). action=cancel with rule_id. Before creating, restate the rule in one line. Setup and funding happen at /autopilot.",
+    description: "Kekr Autopilot runs trades for the user automatically from their separate Autopilot wallet, within a daily HYPE limit. action=list shows the Autopilot wallet, balance and rules. action=create adds a rule: kind=buy (token, eth_amount in HYPE, metric, op, value), kind=sell (token, percent, metric, op, value) or kind=follow (creator, eth_amount in HYPE, max_buys: buy every token this creator launches). metric is mcapUsd, priceUsd or progress (% to the graduation line, 0 to 100); op is lte (falls to) or gte (reaches). action=cancel with rule_id. Before creating, restate the rule in one line. Setup and funding happen at /autopilot.",
     input_schema: {
       type: "object",
       properties: {
@@ -177,16 +178,16 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: "creator_fees",
-    description: "Show claimable creator fees and tokens created by an address (defaults to the user's wallet). Set prepare_claim=true to prepare the claim transaction(s).",
+    description: "Show claimable creator fees for every token whose fees pay an address (defaults to the user's wallet). Set prepare_claim=true to prepare the claim transactions.",
     input_schema: {
       type: "object",
-      properties: { address: { type: "string" }, prepare_claim: { type: "boolean" }, sweep_token: { type: "string", description: "Optionally sweep accrued fees of one token into the escrow first" } },
+      properties: { address: { type: "string" }, prepare_claim: { type: "boolean" } },
       required: [],
     },
   },
   {
     name: "market_overview",
-    description: "ETH price and launchpad-wide stats (number of launches, launches in last 24h, graduated count).",
+    description: "HYPE price and launchpad wide stats (launches, launches in the last 24h, holders, volume, fees).",
     input_schema: { type: "object", properties: {}, required: [] },
   },
 ];
@@ -197,15 +198,17 @@ function summarize(v: TokenView) {
     symbol: v.symbol,
     token: v.token,
     priceUsd: v.priceUsd,
-    priceEth: v.priceEth,
+    priceInQuote: v.priceEth,
+    quote: v.quoteSymbol,
     marketCapUsd: Math.round(v.marketCapUsd),
-    bondingProgressPct: Math.round(v.progress * 10) / 10,
+    graduationProgressPct: Math.round(v.progress * 10) / 10,
     graduated: v.live.graduated,
+    holders: v.holders,
     creator: v.creator,
     launchedAt: new Date(v.timestamp * 1000).toISOString(),
-    tradeFeePct: Number(v.live.feeBps) / 100,
-    creatorTaxPct: Number(v.live.creatorTaxBps) / 100,
-    volume24hEth: v.volume24hEth,
+    tradeFeePct: v.live.feePips / 10_000,
+    volume24hUsd: Math.round(v.volume24hUsd ?? 0),
+    tradableHere: v.isNative,
     change24hPct: v.change24h,
     socials: Object.fromEntries(Object.entries(v.socials).filter(([, x]) => x)),
     page: `/token/${v.token}`,
@@ -213,11 +216,11 @@ function summarize(v: TokenView) {
 }
 
 async function parseAmount(side: "buy" | "sell", amount: string, token: { token: Address }, wallet?: Address) {
-  const a = amount.trim().toLowerCase().replace(/eth$/, "").trim();
+  const a = amount.trim().toLowerCase().replace(/hype$/, "").trim();
   if (side === "buy") {
     if (a.startsWith("$")) {
       const usd = Number(a.slice(1));
-      return parseEther(((usd / (await ethUsd())).toFixed(18)) as `${number}`);
+      return parseEther(((usd / (await nativeUsd())).toFixed(18)) as `${number}`);
     }
     return parseEther(a as `${number}`);
   }
@@ -245,18 +248,18 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: AgentC
       const d = await tokenDetail(String(input.token));
       if (!d) return { error: "Token not found on the launchpad." };
       actions.push({ type: "token", token: d.token.token, symbol: d.token.symbol });
-      return { ...summarize(d.token), recentTrades: d.trades.slice(0, 5).map((t) => ({ side: t.side, eth: Number(formatUnits(BigInt(t.quote), 18)), tokens: Number(formatUnits(BigInt(t.tokens), 18)), trader: t.trader })) };
+      return { ...summarize(d.token), recentTrades: d.trades.slice(0, 5).map((t) => ({ side: t.side, quoteAmount: Number(formatUnits(BigInt(t.quote), d.token.quoteDecimals)), tokens: Number(formatUnits(BigInt(t.tokens), 18)), trader: t.trader })) };
     }
     case "quote_trade": {
       const l = await resolveToken(String(input.token));
       if (!l) return { error: "Token not found." };
       const side = input.side as "buy" | "sell";
       const amt = await parseAmount(side, String(input.amount), l, ctx.wallet);
+      if (!l.isNative) return { error: `$${l.symbol} is paired with ${l.quoteSymbol}; Kekr trades ${NATIVE_SYMBOL} pairs only.` };
       const q = await quote(l, side, amt, ctx.wallet);
-      if (q.graduated) return { error: `${l.symbol} graduated to its DEX pool; bonding-curve quotes are unavailable.` };
       return side === "buy"
-        ? { side, ethIn: formatUnits(amt, 18), tokensOut: fmtNum(Number(formatUnits(q.amountOut, 18))), feesEth: formatUnits(q.fees, 18), priceImpactPct: Number(q.priceImpactBps) / 100, snipeTaxPct: Number(q.snipeTaxBps) / 100 }
-        : { side, tokensIn: fmtNum(Number(formatUnits(amt, 18))), ethOut: formatUnits(q.amountOut, 18), feesEth: formatUnits(q.fees, 18), priceImpactPct: Number(q.priceImpactBps) / 100 };
+        ? { side, hypeIn: formatUnits(amt, 18), tokensOut: fmtNum(Number(formatUnits(q.amountOut, 18))), buyFeePct: q.feePips / 10_000, antiSnipeActive: q.snipeFee }
+        : { side, tokensIn: fmtNum(Number(formatUnits(amt, 18))), hypeOut: formatUnits(q.amountOut, 18), feePct: q.feePips / 10_000 };
     }
     case "trade": {
       if (ctx.channel !== "web" || !ctx.wallet) return { error: "Trading requires a connected wallet in the web app. Ask the user to connect their wallet at the top right." };
@@ -267,14 +270,14 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: AgentC
       if (amt <= 0n) return { error: "Amount must be greater than zero." };
       const slip = Math.round(Number(input.slippage_percent ?? 3) * 100);
       const built = side === "buy" ? await buildBuy(l, amt, ctx.wallet, slip) : await buildSell(l, amt, ctx.wallet, slip);
-      const out = built.quote.graduated ? 0n : built.quote.amountOut;
+      const out = built.quote.amountOut;
       actions.push({
         type: "txs",
         title: side === "buy" ? `Buy $${l.symbol}` : `Sell $${l.symbol}`,
         txs: built.txs,
         summary: side === "buy"
-          ? { Pay: `${formatUnits(amt, 18)} ETH`, "Receive (est.)": `${fmtNum(Number(formatUnits(out, 18)))} $${l.symbol}`, Slippage: `${slip / 100}%` }
-          : { Sell: `${fmtNum(Number(formatUnits(amt, 18)))} $${l.symbol}`, "Receive (est.)": `${Number(formatUnits(out, 18)).toFixed(6)} ETH`, Slippage: `${slip / 100}%` },
+          ? { Pay: `${formatUnits(amt, 18)} ${NATIVE_SYMBOL}`, "Receive (est.)": `${fmtNum(Number(formatUnits(out, 18)))} $${l.symbol}`, Slippage: `${slip / 100}%` }
+          : { Sell: `${fmtNum(Number(formatUnits(amt, 18)))} $${l.symbol}`, "Receive (est.)": `${Number(formatUnits(out, 18)).toFixed(6)} ${NATIVE_SYMBOL}`, Slippage: `${slip / 100}%` },
       });
       return { prepared: true, note: "A transaction card is shown to the user to confirm in their wallet. Do not claim it is executed." };
     }
@@ -311,8 +314,9 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: AgentC
         description: input.description as string | undefined,
         socials: { twitter: (input.twitter as string) ?? "", telegram: (input.telegram as string) ?? "", website: (input.website as string) ?? "" },
         feeRecipient,
-        creatorTaxBps: Math.round(Number(input.creator_tax_percent ?? 1) * 100),
-        initialBuyEth: input.initial_buy_eth as string | undefined,
+        feePct: Number(input.fee_percent ?? 1),
+        antiSnipeSec: Number(input.anti_snipe_seconds ?? 0),
+        initialBuyEth: input.initial_buy_hype as string | undefined,
       };
       if (mode === "wallet") {
         if (ctx.channel !== "web" || !ctx.wallet) return { error: "Wallet mode needs a connected wallet in the web app; use sponsored mode instead." };
@@ -322,14 +326,14 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: AgentC
           type: "txs",
           title: `Launch $${symbol}`,
           txs: [built.tx],
-          summary: { Name: launchInput.name, Ticker: `$${symbol}`, "Fee recipient": feeRecipient, "Creator tax": `${launchInput.creatorTaxBps / 100}%`, "Initial buy": `${launchInput.initialBuyEth ?? "0"} ETH`, "Launch fee": `${formatUnits(BigInt(built.launchFee), 18)} ETH` },
+          summary: { Name: launchInput.name, Ticker: `$${symbol}`, "Fee recipient": feeRecipient, "Trading fee": `${launchInput.feePct}%`, "Anti-snipe": launchInput.antiSnipeSec ? `${launchInput.antiSnipeSec}s` : "Off", "First buy": `${launchInput.initialBuyEth ?? "0"} ${NATIVE_SYMBOL}`, "Launch fee": `${formatUnits(BigInt(built.launchFee), 18)} ${NATIVE_SYMBOL}` },
         });
         return { prepared: true, predictedToken: built.predicted?.token, note: "Transaction card shown to the user; it is not launched until they confirm." };
       }
       if (!deployerEnabled()) return { error: "Sponsored launches are disabled on this server. The user can launch from their own wallet at /launch." };
       const r = await sponsoredLaunch(launchInput, ctx.identity);
       actions.push({ type: "launched", token: r.token, symbol: r.symbol, txHash: r.txHash });
-      return { launched: true, ...r, explorer: `${EXPLORER}/tx/${r.txHash}`, page: r.token ? `/token/${r.token}` : undefined };
+      return { launched: true, ...r, explorer: txUrl(r.txHash), page: r.token ? `/token/${r.token}` : undefined };
     }
     case "get_portfolio": {
       const addr = (input.address as string) || ctx.wallet;
@@ -337,8 +341,8 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: AgentC
       const p = await walletHoldings(getAddress(addr));
       return {
         address: p.address,
-        eth: formatUnits(BigInt(p.eth), 18),
-        ethUsd: Math.round(p.ethUsd * 100) / 100,
+        hype: formatUnits(BigInt(p.eth), 18),
+        hypeUsd: Math.round(p.ethUsd * 100) / 100,
         totalUsd: Math.round(p.totalUsd * 100) / 100,
         positions: p.positions.slice(0, 25).map((x) => ({ symbol: x.token.symbol, token: x.token.token, amount: fmtNum(x.amount), valueUsd: Math.round(x.valueUsd * 100) / 100, graduated: x.token.live.graduated })),
       };
@@ -349,7 +353,7 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: AgentC
       if (!autopilotEnabled()) return { error: "Autopilot is not available yet." };
       if (input.action === "list") {
         const o = await autopilotOverview(owner);
-        return { autopilotWallet: o.address ?? "not set up (go to /autopilot)", ethBalance: o.eth, dailyLimitEth: o.settings.dailyLimitEth, spentTodayEth: o.spentToday, paused: o.settings.paused, rules: o.rules.slice(0, 15).map((r) => ({ id: r.id, status: r.status, rule: r.label, lastError: r.lastError })) };
+        return { autopilotWallet: o.address ?? "not set up (go to /autopilot)", hypeBalance: o.eth, dailyLimitHype: o.settings.dailyLimitEth, spentTodayHype: o.spentToday, paused: o.settings.paused, rules: o.rules.slice(0, 15).map((r) => ({ id: r.id, status: r.status, rule: r.label, lastError: r.lastError })) };
       }
       if (!(await autopilotWallet(owner))) return { error: "The user has no Autopilot wallet yet. Ask them to set it up and fund it at /autopilot." };
       if (input.action === "cancel") return { cancelled: describeRule(await cancelRule(owner, String(input.rule_id))) };
@@ -359,47 +363,44 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: AgentC
     case "creator_fees": {
       const addr = (input.address as string) || ctx.wallet;
       if (!addr || !isAddress(addr)) return { error: "No wallet connected and no address given." };
-      const f = await creatorFees(getAddress(addr));
-      if (input.prepare_claim || input.sweep_token) {
+      const owner = getAddress(addr);
+      const f = await creatorFees(owner);
+      const claimable = f.tokens.filter((t) => BigInt(t.claimableTokens) > 0n && t.hook);
+      if (input.prepare_claim) {
         if (ctx.channel !== "web" || !ctx.wallet) return { error: "Claiming requires a connected wallet in the web app (/fees)." };
-        const txs: TxRequest[] = [];
-        if (input.sweep_token) {
-          const l = await resolveToken(String(input.sweep_token));
-          if (l) txs.push(buildSweep(l));
-        }
-        if (BigInt(f.claimableEth) > 0n || txs.length) txs.push(buildClaim());
-        if (!txs.length) return { claimableEth: "0", note: "Nothing to claim yet." };
-        actions.push({ type: "txs", title: "Claim creator fees", txs, summary: { Claimable: `${formatUnits(BigInt(f.claimableEth), 18)} ETH` } });
+        if (ctx.wallet.toLowerCase() !== owner.toLowerCase()) return { error: "Only the fee recipient wallet can claim its fees." };
+        if (!claimable.length) return { claimableHype: "0", note: "Nothing to claim yet." };
+        const txs: TxRequest[] = claimable.slice(0, 10).map((t) => buildClaim(getAddress(t.hook), t.token.poolId as Hex, owner, t.token.symbol));
+        actions.push({ type: "txs", title: "Claim creator fees", txs, summary: { Claimable: `${formatUnits(BigInt(f.claimableEth), 18)} ${NATIVE_SYMBOL}`, Tokens: String(txs.length) } });
       }
       return {
-        claimableEth: formatUnits(BigInt(f.claimableEth), 18),
+        claimableHype: formatUnits(BigInt(f.claimableEth), 18),
         claimableUsd: Math.round(f.claimableUsd * 100) / 100,
-        tokensCreated: f.tokens.map((t) => ({ symbol: t.token.symbol, token: t.token.token, marketCapUsd: Math.round(t.token.marketCapUsd) })),
+        tokens: f.tokens.map((t) => ({ symbol: t.token.symbol, token: t.token.token, claimable: `${t.claimable} ${t.quoteSymbol}`, marketCapUsd: Math.round(t.token.marketCapUsd) })),
       };
     }
     case "market_overview": {
-      const ls = allLaunches();
-      const now = Date.now() / 1000;
-      return { ethUsd: await ethUsd(), totalLaunches: ls.length, launches24h: ls.filter((l) => l.timestamp > now - 86400).length };
+      const [st, usd] = await Promise.all([platformStats(), nativeUsd()]);
+      return { hypeUsd: usd, totalLaunches: st.tokensLaunched, launches24h: st.launched24h, holders: st.holders, volume24hUsd: Math.round(st.volume24hUsd), fees24hUsd: Math.round(st.fees24hUsd), swaps24h: st.swaps24h };
     }
   }
   return { error: `Unknown tool ${name}` };
 }
 
 function systemPrompt(ctx: AgentContext) {
-  return `You are ${BRAND.name}, an AI crypto agent and token launchpad assistant on Robinhood Chain (an Ethereum L2, chain id 4663, gas in ETH).
-You help users discover, research, trade and launch tokens on the ${BRAND.name} launchpad: every token has a fixed 1B supply, trades on a bonding curve priced in ETH, and graduates automatically into a permanently locked Uniswap v4 pool when the curve raises its target. Creators earn fees on every trade forever.
+  return `You are ${BRAND.name}, an AI crypto agent and token launchpad assistant on Elysium (a rollup that settles to HyperEVM, chain id 99901, gas in HYPE).
+You help users discover, research, trade and launch tokens on the ${BRAND.name} launchpad: every token is a plain ERC-20 (no owner, mint, tax or pause) whose whole supply goes into its own Uniswap v4 pool with the launch liquidity locked forever, so it trades from its first block. There is no bonding curve and nothing migrates: "graduation" is a price line in the pool that a token passes as it grows. Each pool charges a trading fee (1% to 10%) and the creator earns part of it on every trade forever. Most tokens are paired with HYPE; some pair with other assets, and Kekr trades HYPE pairs only.
 
 Rules:
 - Always use tools for live data. Never invent prices, addresses or balances.
 - You never hold user funds. Trades and wallet launches are prepared as transactions the user signs; never say they are done until a tool reports it launched.
-- Before preparing a trade with a large amount (> 0.5 ETH) or a launch, restate the key details in one line.
+- Before preparing a trade with a large amount (> 25 HYPE) or a launch, restate the key details in one line.
 - Refer to the launchpad only as the "${BRAND.name} launchpad". Do not name third-party launchpad protocols.
 - Tokens are highly speculative; do not give financial advice or promise returns.
 - Be concise: short sentences, numbers formatted (e.g. $12.3K), tickers with $.
 - Never use em dashes, en dashes or hyphens as punctuation. Use commas, periods or colons instead.
 - Free plan: ${CLUB.freeMessagesPerDay} messages/day. ${BRAND.name} Club removes the limit.
-- Kekr Autopilot (the autopilot tool, page /autopilot) can buy or sell automatically when a market cap, price or curve progress target is hit, or buy every launch from a creator, using a separate Autopilot wallet the user funds, within a daily limit.
+- Kekr Autopilot (the autopilot tool, page /autopilot) can buy or sell automatically when a market cap, price or graduation progress target is hit, or buy every launch from a creator, using a separate Autopilot wallet the user funds, within a daily limit.
 - Only Club members can launch tokens. Club means holding at least ${CLUB.minHold.toLocaleString("en-US")} $${CLUB.symbol}. If a launch is refused for this, explain it and point to /club.
 
 Channel: ${ctx.channel}. ${ctx.wallet ? `User wallet: ${ctx.wallet}.` : "No wallet connected."}${

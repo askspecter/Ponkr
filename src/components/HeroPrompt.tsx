@@ -6,7 +6,7 @@ import { ArrowUp } from "lucide-react";
 
 const examples = [
   "What's trending today?",
-  "Buy 0.01 ETH of the top token",
+  "Buy 1 HYPE of the top token",
   "Launch Moon Cat, ticker MCAT",
   "How much can I claim in fees?",
 ];

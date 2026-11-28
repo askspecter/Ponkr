@@ -2,10 +2,9 @@ import "server-only";
 import crypto from "node:crypto";
 import { createWalletClient, formatEther, getAddress, http, parseEther, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { robinhoodChain } from "../config";
+import { elysium } from "../config";
 import { erc20Abi } from "viem";
 import { tokenAbi } from "../abis";
-import { ensureLaunch, findLaunch } from "./indexer";
 import { rpc, SERVER_RPC } from "./rpc";
 import { kvGet, kvIncr, kvSAdd, kvSet, kvSMembers, kvDurable } from "./store";
 import { listTokens, resolveToken, tokenSummary, type TokenView } from "./tokens";
@@ -33,6 +32,8 @@ export type RuleRecord = Rule & {
   txHash?: string;
   lastError?: string;
   note?: string;
+  /** A transaction sent and not yet landed. */
+  pending?: { hash: Hex; step: "approve" | "trade"; at: number; token?: Address };
 };
 
 export interface Settings {
@@ -40,10 +41,10 @@ export interface Settings {
   paused: boolean;
 }
 
-const MAX_TRADE_ETH = 0.1;
+const MAX_TRADE_ETH = 5;
 const MAX_RULES = 20;
-const GAS_RESERVE = parseEther("0.0003");
-const DEFAULTS: Settings = { dailyLimitEth: 0.05, paused: false };
+const GAS_RESERVE = parseEther("0.01");
+const DEFAULTS: Settings = { dailyLimitEth: 2.5, paused: false };
 
 const SECRET = process.env.AUTOPILOT_SECRET || "";
 export const autopilotEnabled = () => SECRET.length >= 16 && kvDurable();
@@ -88,7 +89,7 @@ async function signer(owner: Address) {
   const rec = await kvGet<WalletRecord | null>(`autopilot:wallet:${k(owner)}`, null);
   if (!rec) throw new Error("Autopilot wallet not set up.");
   const account = privateKeyToAccount(open(rec.sealed));
-  return createWalletClient({ account, chain: robinhoodChain, transport: http(SERVER_RPC) });
+  return createWalletClient({ account, chain: elysium, transport: http(SERVER_RPC) });
 }
 
 // ---------------------------------------------------------------------------
@@ -103,7 +104,7 @@ export async function updateSettings(owner: Address, patch: Partial<Settings>) {
   const s = await getSettings(owner);
   if (patch.dailyLimitEth !== undefined) {
     const v = Number(patch.dailyLimitEth);
-    if (!(v > 0) || v > 1) throw new Error("Daily limit must be between 0 and 1 ETH.");
+    if (!(v > 0) || v > 50) throw new Error("Daily limit must be between 0 and 50 HYPE.");
     s.dailyLimitEth = v;
   }
   if (patch.paused !== undefined) s.paused = Boolean(patch.paused);
@@ -121,15 +122,14 @@ export async function addRule(owner: Address, input: Record<string, unknown>): P
     const creator = String(input.creator || "");
     if (!/^0x[0-9a-fA-F]{40}$/.test(creator)) throw new Error("Enter the creator's wallet address.");
     const eth = Number(input.ethAmount);
-    if (!(eth > 0) || eth > MAX_TRADE_ETH) throw new Error(`Amount per buy must be between 0 and ${MAX_TRADE_ETH} ETH.`);
+    if (!(eth > 0) || eth > MAX_TRADE_ETH) throw new Error(`Amount per buy must be between 0 and ${MAX_TRADE_ETH} HYPE.`);
     const maxBuys = Math.min(Math.max(1, Math.floor(Number(input.maxBuys) || 3)), 20);
     rule = { ...base, kind: "follow", creator: getAddress(creator), ethAmount: eth, maxBuys, bought: [], fromBlock: (await rpc().getBlockNumber()).toString() };
   } else if (kind === "buy" || kind === "sell") {
     const l = await resolveToken(String(input.token || ""));
     const t = l && (await tokenSummary(l.token));
     if (!t) throw new Error("Token not found. Use the ticker or contract address.");
-    if (!t.isNative) throw new Error("Autopilot supports ETH paired tokens only.");
-    if (t.live.graduated) throw new Error(`$${t.symbol} has graduated; Autopilot trades bonding curve tokens.`);
+    if (!t.isNative) throw new Error("Autopilot supports HYPE paired tokens only.");
     const metric = (["mcapUsd", "priceUsd", "progress"] as const).find((m) => m === input.metric) ?? "mcapUsd";
     const op: Op = input.op === "gte" ? "gte" : "lte";
     const value = Number(input.value);
@@ -137,7 +137,7 @@ export async function addRule(owner: Address, input: Record<string, unknown>): P
     const when = { metric, op, value };
     if (kind === "buy") {
       const eth = Number(input.ethAmount);
-      if (!(eth > 0) || eth > MAX_TRADE_ETH) throw new Error(`Buy amount must be between 0 and ${MAX_TRADE_ETH} ETH.`);
+      if (!(eth > 0) || eth > MAX_TRADE_ETH) throw new Error(`Buy amount must be between 0 and ${MAX_TRADE_ETH} HYPE.`);
       rule = { ...base, kind: "buy", token: t.token, symbol: t.symbol, ethAmount: eth, when };
     } else {
       const pct = Number(input.percent);
@@ -160,11 +160,11 @@ export async function cancelRule(owner: Address, id: string) {
 }
 
 export function describeRule(r: Rule): string {
-  if (r.kind === "follow") return `Buy ${r.ethAmount} ETH of every token launched by ${r.creator.slice(0, 6)}…${r.creator.slice(-4)} (up to ${r.maxBuys})`;
-  const m = r.when.metric === "mcapUsd" ? "market cap" : r.when.metric === "priceUsd" ? "price" : "curve progress";
+  if (r.kind === "follow") return `Buy ${r.ethAmount} HYPE of every token launched by ${r.creator.slice(0, 6)}…${r.creator.slice(-4)} (up to ${r.maxBuys})`;
+  const m = r.when.metric === "mcapUsd" ? "market cap" : r.when.metric === "priceUsd" ? "price" : "graduation progress";
   const v = r.when.metric === "progress" ? `${r.when.value}%` : `$${r.when.value.toLocaleString("en-US")}`;
   const cond = `${m} ${r.when.op === "lte" ? "falls to" : "reaches"} ${v}`;
-  return r.kind === "buy" ? `Buy ${r.ethAmount} ETH of $${r.symbol} when ${cond}` : `Sell ${r.percent}% of $${r.symbol} when ${cond}`;
+  return r.kind === "buy" ? `Buy ${r.ethAmount} HYPE of $${r.symbol} when ${cond}` : `Sell ${r.percent}% of $${r.symbol} when ${cond}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -190,23 +190,29 @@ export async function autopilotOverview(owner: Address) {
   return { enabled: autopilotEnabled(), address, eth, holdings, rules: rules.slice().reverse().map((r) => ({ ...r, label: describeRule(r) })), settings, spentToday: spent };
 }
 
-/** Sends everything back to the owner: tokens first, then ETH minus gas. */
-export async function withdrawAll(owner: Address) {
+/**
+ * Sends everything back to the owner. Elysium takes a wallet's transactions one at a time, so
+ * tokens go first (up to three per press); once none are left, the HYPE follows, less its gas.
+ */
+export async function withdrawAll(owner: Address): Promise<{ hashes: string[]; done: boolean; note: string }> {
   const wc = await signer(owner);
   const me = wc.account.address;
-  const hashes: string[] = [];
   const rules = await getRules(owner);
+  if (rules.some((r) => r.status === "active" && r.pending)) throw new Error("A trade is still landing. Try again in a minute.");
   const tokens = [...new Set(rules.flatMap((r) => (r.kind === "follow" ? r.bought : [r.token])))] as Address[];
+  const hashes: string[] = [];
   for (const t of tokens) {
+    if (hashes.length >= 3) break;
     const bal = await rpc().readContract({ address: t, abi: tokenAbi, functionName: "balanceOf", args: [me] }).catch(() => 0n);
     if (bal > 0n) hashes.push(await wc.writeContract({ address: t, abi: erc20Abi, functionName: "transfer", args: [owner, bal] }));
   }
-  if (hashes.length) await rpc().waitForTransactionReceipt({ hash: hashes[hashes.length - 1] as Hex });
+  if (hashes.length) return { hashes, done: false, note: "Tokens are on their way. Press Withdraw all again in a minute to send the HYPE." };
   const bal = await rpc().getBalance({ address: me });
-  const gasPrice = await rpc().getGasPrice();
-  const fee = gasPrice * 21_000n * 2n;
-  if (bal > fee) hashes.push(await wc.sendTransaction({ to: owner, value: bal - fee }));
-  return hashes;
+  const gasPrice = (await rpc().getGasPrice()) * 2n;
+  const fee = gasPrice * 21_000n;
+  if (bal <= fee) return { hashes, done: true, note: "Nothing left to withdraw." };
+  hashes.push(await wc.sendTransaction({ to: owner, value: bal - fee, gas: 21_000n, gasPrice }));
+  return { hashes, done: true, note: "HYPE is on its way to your wallet." };
 }
 
 // ---------------------------------------------------------------------------
@@ -218,41 +224,50 @@ function hit(t: TokenView, w: { metric: Metric; op: Op; value: number }) {
   return w.op === "lte" ? v <= w.value : v >= w.value;
 }
 
+/**
+ * Elysium transactions land through an inbox, usually within 30 seconds, one at a time per
+ * wallet. So a run sends at most one transaction per rule and returns; the next run confirms it.
+ */
+async function sendOne(owner: Address, t: { to: Address; data: Hex; value: string }) {
+  const wc = await signer(owner);
+  return wc.sendTransaction({ to: t.to, data: t.data, value: BigInt(t.value) });
+}
+
+/** Sends a buy. Returns its hash; the daily spend is booked when it is sent. */
 async function execBuy(owner: Address, token: Address, eth: number, settings: Settings) {
   const spent = await spentToday(owner);
-  if (spent + eth > settings.dailyLimitEth + 1e-12) throw new Error(`Daily limit of ${settings.dailyLimitEth} ETH reached.`);
-  const wc = await signer(owner);
+  if (spent + eth > settings.dailyLimitEth + 1e-12) throw new Error(`Daily limit of ${settings.dailyLimitEth} HYPE reached.`);
+  const me = (await autopilotWallet(owner))!;
   const wei = parseEther(String(eth) as `${number}`);
-  const bal = await rpc().getBalance({ address: wc.account.address });
-  if (bal < wei + GAS_RESERVE) throw new Error("Not enough ETH in the Autopilot wallet.");
-  const l = findLaunch(token) ?? (await ensureLaunch(token));
+  const bal = await rpc().getBalance({ address: me });
+  if (bal < wei + GAS_RESERVE) throw new Error("Not enough HYPE in the Autopilot wallet.");
+  const l = await tokenSummary(token);
   if (!l) throw new Error("Token not found.");
-  const { txs } = await buildBuy(l, wei, wc.account.address);
-  let hash = "";
-  for (const t of txs) {
-    hash = await wc.sendTransaction({ to: t.to, data: t.data, value: BigInt(t.value) });
-    await rpc().waitForTransactionReceipt({ hash: hash as Hex });
-  }
+  const { txs } = await buildBuy(l, wei, me);
+  const hash = await sendOne(owner, txs[txs.length - 1]);
   await kvSet(`autopilot:spent:${k(owner)}:${day()}`, spent + eth, 60 * 60 * 48);
   return hash;
 }
 
-async function execSell(owner: Address, token: Address, percent: number) {
-  const wc = await signer(owner);
-  const me = wc.account.address;
+/** Sends a sale, or first the token's approval (the sale then follows on the next run). */
+async function execSell(owner: Address, token: Address, percent: number): Promise<{ hash: Hex; approving: boolean }> {
+  const me = (await autopilotWallet(owner))!;
   const bal = await rpc().readContract({ address: token, abi: tokenAbi, functionName: "balanceOf", args: [me] });
   const amount = (bal * BigInt(Math.round(percent * 100))) / 10_000n;
   if (amount <= 0n) throw new Error("No tokens to sell in the Autopilot wallet.");
-  const l = findLaunch(token) ?? (await ensureLaunch(token));
+  const l = await tokenSummary(token);
   if (!l) throw new Error("Token not found.");
   const { txs } = await buildSell(l, amount, me);
-  let hash = "";
-  for (const t of txs) {
-    hash = await wc.sendTransaction({ to: t.to, data: t.data, value: BigInt(t.value) });
-    await rpc().waitForTransactionReceipt({ hash: hash as Hex });
-  }
-  return hash;
+  return { hash: await sendOne(owner, txs[0]), approving: txs.length > 1 };
 }
+
+/** Where a sent transaction stands: landed (true/false for success) or still on its way. */
+async function landed(hash: string): Promise<boolean | undefined> {
+  const r = await rpc().getTransactionReceipt({ hash: hash as Hex }).catch(() => undefined);
+  return r ? r.status === "success" : undefined;
+}
+
+const PENDING_TIMEOUT = 15 * 60_000;
 
 /** One pass over every owner's active rules. Safe to call every minute. */
 export async function runAutopilot(budgetMs = 50_000) {
@@ -268,33 +283,58 @@ export async function runAutopilot(budgetMs = 50_000) {
     if (settings.paused || !(await autopilotWallet(owner))) continue;
     const rules = await getRules(owner);
     let changed = false;
+    // One transaction in flight per wallet at a time.
+    let busy = rules.some((r) => r.status === "active" && r.pending);
     for (const r of rules) {
       if (r.status !== "active" || Date.now() - started > budgetMs) continue;
       try {
-        if (r.kind === "follow") {
-          const { items } = await listTokens({ sort: "new", creator: r.creator, limit: 5 });
-          const fresh = items.filter((t) => BigInt(t.block) > BigInt(r.fromBlock) && !r.bought.includes(t.token) && t.isNative && !t.live.graduated);
-          for (const t of fresh) {
-            if (r.bought.length >= r.maxBuys) break;
-            r.txHash = await execBuy(owner, t.token, r.ethAmount, settings);
-            r.bought.push(t.token);
-            r.firedAt = Date.now();
-            r.lastError = undefined;
-            log.push(`${owner} follow bought ${t.symbol}`);
-            changed = true;
+        // Settle what the last run sent before doing anything else.
+        if (r.pending) {
+          const ok = await landed(r.pending.hash);
+          if (ok === undefined) {
+            if (Date.now() - r.pending.at > PENDING_TIMEOUT) { r.lastError = "A transaction did not land in time; retrying."; r.pending = undefined; changed = true; }
+            continue;
           }
-          if (r.bought.length >= r.maxBuys) { r.status = "done"; changed = true; }
+          const p = r.pending;
+          r.pending = undefined;
+          busy = rules.some((x) => x.status === "active" && x.pending);
+          changed = true;
+          if (!ok) { r.lastError = "The transaction reverted; it will be retried while the condition holds."; continue; }
+          if (p.step === "approve") { r.lastError = undefined; continue; }
+          r.txHash = p.hash;
+          r.firedAt = Date.now();
+          r.lastError = undefined;
+          if (r.kind === "follow") {
+            if (p.token && !r.bought.includes(p.token)) r.bought.push(p.token);
+            if (r.bought.length >= r.maxBuys) r.status = "done";
+          } else r.status = "done";
+          log.push(`${owner} ${r.kind} landed ${p.hash}`);
+          continue;
+        }
+        if (busy) continue;
+
+        if (r.kind === "follow") {
+          if (r.bought.length >= r.maxBuys) { r.status = "done"; changed = true; continue; }
+          const { items } = await listTokens({ sort: "new", creator: r.creator, limit: 5 });
+          const next = items.find((t) => t.timestamp * 1000 > r.createdAt && !r.bought.includes(t.token) && t.isNative);
+          if (!next) continue;
+          r.pending = { hash: await execBuy(owner, next.token, r.ethAmount, settings), step: "trade", at: Date.now(), token: next.token };
+          busy = true;
+          changed = true;
+          log.push(`${owner} follow sent ${next.symbol}`);
           continue;
         }
         const t = await tokenSummary(r.token);
         if (!t || !hit(t, r.when)) continue;
-        if (t.live.graduated) { r.status = "failed"; r.lastError = "Token graduated before the rule fired."; changed = true; continue; }
-        r.txHash = r.kind === "buy" ? await execBuy(owner, r.token, r.ethAmount, settings) : await execSell(owner, r.token, r.percent);
-        r.status = "done";
-        r.firedAt = Date.now();
-        r.lastError = undefined;
-        log.push(`${owner} ${r.kind} ${r.symbol}`);
+        if (r.kind === "buy") {
+          r.pending = { hash: await execBuy(owner, r.token, r.ethAmount, settings), step: "trade", at: Date.now() };
+        } else {
+          const s = await execSell(owner, r.token, r.percent);
+          r.pending = { hash: s.hash, step: s.approving ? "approve" : "trade", at: Date.now() };
+        }
+        busy = true;
         changed = true;
+        log.push(`${owner} ${r.kind} sent ${r.symbol}`);
       } catch (e) {
         const msg = (e as { shortMessage?: string }).shortMessage || (e as Error).message;
         if (r.lastError !== msg) { r.lastError = msg; changed = true; }
@@ -304,4 +344,3 @@ export async function runAutopilot(budgetMs = 50_000) {
   }
   return { owners: owners.length, executed: log, ms: Date.now() - started };
 }
-

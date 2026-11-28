@@ -11,7 +11,8 @@ import { EmptyState, PageHeader, PageShell, Segmented } from "@/components/Page"
 import { SignInButton } from "@/components/Providers";
 import { useAuth } from "@/hooks/useAuth";
 import { useTxRunner } from "@/hooks/useTxRunner";
-import { EXPLORER, LLM } from "@/lib/config";
+import { LLM } from "@/lib/config";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import { fmtNum, timeAgo } from "@/lib/format";
 
 interface Model {
@@ -335,8 +336,8 @@ function Credits({ a, refetch }: { a: Account; refetch: () => void }) {
           <input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(Number(e.target.value.replace(/[^0-9.]/g, "")) || 0)} />
         </label>
         <div className="mono mt-3 flex justify-between text-xs text-muted">
-          <span>Pay with ETH on Robinhood Chain</span>
-          <span>{eth ? `${eth.toFixed(6)} ETH` : "…"}</span>
+          <span>Pay with HYPE on Elysium</span>
+          <span>{eth ? `${eth.toFixed(4)} HYPE` : "…"}</span>
         </div>
         <button className="btn btn-primary mt-5 w-full" disabled={busy || !eth} onClick={topUp}>
           {status.state === "signing" ? "Confirm in wallet" : status.state === "pending" ? "Confirming payment" : `Add $${amount} in credits`}
@@ -350,9 +351,9 @@ function Credits({ a, refetch }: { a: Account; refetch: () => void }) {
             {a.topups.map((t) => (
               <tr key={t.txHash} className="border-t border-line/60">
                 <td className="px-5 py-3 font-semibold">{usd(t.usd)}</td>
-                <td className="mono text-muted">{Number(t.eth).toFixed(6)} ETH</td>
+                <td className="mono text-muted">{Number(t.eth).toFixed(4)} HYPE</td>
                 <td className="text-muted">{timeAgo(t.at / 1000)}</td>
-                <td className="pr-5 text-right"><a className="mono text-xs underline decoration-accent underline-offset-4" href={`${EXPLORER}/tx/${t.txHash}`} target="_blank" rel="noreferrer">View</a></td>
+                <td className="pr-5 text-right"><ExplorerLink hash={t.txHash} className="mono text-xs underline decoration-accent underline-offset-4">View</ExplorerLink></td>
               </tr>
             ))}
           </tbody>

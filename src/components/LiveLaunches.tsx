@@ -7,11 +7,11 @@ import { TokenAvatar, TokenCard } from "./TokenBits";
 import { fmtUsd } from "@/lib/format";
 import type { TokenView } from "@/lib/types";
 
-export function useLaunches(sort = "latest", limit = 24, q = "") {
+export function useLaunches(sort = "latest", limit = 24, q = "", native = false) {
   return useQuery({
-    queryKey: ["launches", sort, limit, q],
+    queryKey: ["launches", sort, limit, q, native],
     queryFn: async () => {
-      const r = await fetch(`/api/launches?sort=${sort}&limit=${limit}&q=${encodeURIComponent(q)}`);
+      const r = await fetch(`/api/launches?sort=${sort}&limit=${limit}&q=${encodeURIComponent(q)}${native ? "&native=1" : ""}`);
       if (!r.ok) throw new Error((await r.json()).error);
       return (await r.json()) as { total: number; items: TokenView[] };
     },
@@ -77,7 +77,7 @@ export function Stats() {
   const items = [
     ["Tokens", data?.totalLaunches?.toLocaleString() ?? "…"],
     ["Last 24h", data?.launches24h?.toLocaleString() ?? "…"],
-    ["ETH", data ? "$" + Math.round(data.ethUsd).toLocaleString("en-US") : "…"],
+    ["HYPE", data ? "$" + data.ethUsd.toFixed(2) : "…"],
   ];
   return (
     <div className="grid max-w-3xl grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line">

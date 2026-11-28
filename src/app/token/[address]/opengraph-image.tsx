@@ -55,9 +55,9 @@ export default async function Image({ params }: { params: Promise<{ address: str
   const stats: [string, string][] = [
     ["Market cap", usd(t.marketCapUsd)],
     ["Price", usd(t.priceUsd)],
-    ["Bonded", t.live.graduated ? "Graduated" : `${t.progress.toFixed(1)}%`],
+    ["Graduation", t.live.graduated ? "Graduated" : `${t.progress.toFixed(1)}%`],
   ];
-  const text = `${name}$${t.symbol}${stats.flat().join("")}Trade on Kekrkekr.app0123456789.,$%…GraduatedBondedMarket capPriceRobinhood Chain`;
+  const text = `${name}$${t.symbol}${stats.flat().join("")}Trade on Kekrkekr.app0123456789.,$%…GraduatedGraduationMarket capPriceElysium`;
   const fonts = await ogFonts(text);
 
   return new ImageResponse(
@@ -88,7 +88,7 @@ export default async function Image({ params }: { params: Promise<{ address: str
               <div style={{ fontSize: 76, color: C.fg, letterSpacing: -3, lineHeight: 1 }}>{name}</div>
               <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
                 <div style={{ fontFamily: "Mono", fontSize: 32, color: C.muted }}>{`$${t.symbol}`}</div>
-                <div style={{ display: "flex", fontFamily: "Mono", fontSize: 18, color: C.bg, background: C.acid, padding: "5px 10px", borderRadius: 6 }}>Robinhood Chain</div>
+                <div style={{ display: "flex", fontFamily: "Mono", fontSize: 18, color: C.bg, background: C.acid, padding: "5px 10px", borderRadius: 6 }}>Elysium</div>
               </div>
             </div>
           </div>

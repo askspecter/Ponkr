@@ -6,63 +6,45 @@ export const BRAND = {
   twitter: "kekr_app",
 };
 
-export const RPC_URL =
-  process.env.NEXT_PUBLIC_RPC_URL || "https://rpc.mainnet.chain.robinhood.com";
+/** Ignores RPC settings left over from the Robinhood Chain deployment. */
+export const elysiumRpc = (url?: string) => (url && !/robinhood/i.test(url) ? url : undefined);
 
-export const robinhoodChain = defineChain({
-  id: 4663,
-  name: "Robinhood Chain",
-  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+export const RPC_URL = elysiumRpc(process.env.NEXT_PUBLIC_RPC_URL) || "https://rpc.montramarkets.xyz";
+
+/** Elysium: a rollup settling to HyperEVM. Gas is paid in HYPE. */
+export const elysium = defineChain({
+  id: 99901,
+  name: "Elysium",
+  nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
   rpcUrls: { default: { http: [RPC_URL] } },
-  blockExplorers: {
-    default: { name: "Blockscout", url: "https://robinhoodchain.blockscout.com" },
-  },
   contracts: {
     multicall3: { address: "0xcA11bde05977b3631167028862bE2a173976CA11" },
   },
 });
 
-export const EXPLORER = robinhoodChain.blockExplorers.default.url;
+/** Block explorer, when one is configured. Without it, transaction links are hidden. */
+export const EXPLORER = (process.env.NEXT_PUBLIC_EXPLORER_URL || "").replace(/\/$/, "");
+export const txUrl = (hash: string) => (EXPLORER ? `${EXPLORER}/tx/${hash}` : undefined);
+export const addressUrl = (a: string) => (EXPLORER ? `${EXPLORER}/address/${a}` : undefined);
 
-/** On-chain launchpad protocol contracts (Robinhood Chain mainnet). */
-export const CONTRACTS = {
-  factory: "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
-  launchAndBuyRouter: "0xe33E9E479dF8802cb0866d5d05258bEc4cF62948",
-  hook: "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
-  locker: "0x267444D099b10fB5Ed7c3Cc7B7c767AdcA574952",
-  feeEscrow: "0xd3AFEB2a57f70eF218Aa82451c51B2fb0416Ac9e",
-  buybackVault: "0x42df2a798f82289E177311362e8f5ccC45c1219c",
-  poolManager: "0x8366a39cc670b4001a1121b8f6a443a643e40951",
-} as const satisfies Record<string, Address>;
-
+/** The native gas and quote asset. */
+export const NATIVE_SYMBOL = "HYPE";
 export const NATIVE: Address = "0x0000000000000000000000000000000000000000";
 
-/** Quote assets we can price in USD. Others still trade on-chain but show no USD value. */
-export const PAIR_TOKENS: Record<string, { symbol: string; decimals: number; usd: "eth" | "btc" | number }> = {
-  [NATIVE]: { symbol: "ETH", decimals: 18, usd: "eth" },
-  "0x5fc5360d0400a0fd4f2af552add042d716f1d168": { symbol: "USDG", decimals: 6, usd: 1 },
-  "0xcec185eb182c47d1ba1efc84e6959e18cd620be4": { symbol: "cbBTC", decimals: 8, usd: "btc" },
-};
-
-/** keccak256("TokenLaunched(address,address,address,address,uint256,uint256)") */
-export const TOKEN_LAUNCHED_TOPIC =
-  "0x8d4aad4953d0ca700d468f3753aa14432d1b35b43ec6409f051fb6aa43a89607";
+/** Launchpad data API (read only, no key). */
+export const LAUNCHPAD_API = process.env.LAUNCHPAD_API_URL || "https://api.montramarkets.xyz";
 
 /**
- * Where the launch indexer starts. The factory has emitted ~900k launches since block ~26.8M,
- * so by default we index a recent window (INDEXER_LOOKBACK_BLOCKS, ~14 days at 0.1s blocks).
- * Older tokens are still resolved on demand by address. Set INDEXER_START_BLOCK to override.
+ * Launchpad contracts on Elysium. The registry is the root of trust; the rest are
+ * read from it at runtime and these are only fallbacks.
  */
-export const START_BLOCK = process.env.INDEXER_START_BLOCK ? BigInt(process.env.INDEXER_START_BLOCK) : undefined;
-export const LOOKBACK_BLOCKS = BigInt(process.env.INDEXER_LOOKBACK_BLOCKS || "12000000");
-/** Max block span per eth_getLogs call (official RPC accepts large spans). */
-export const LOG_CHUNK = BigInt(process.env.INDEXER_LOG_CHUNK || "2000000");
-
-/** Tick spacing of graduated Uniswap v4 pools (fee = 0, the hook charges the fee). */
-export const GRADUATED_TICK_SPACING = 200;
-
-export const TOTAL_SUPPLY = 1_000_000_000n * 10n ** 18n;
-export const DEFAULT_LAUNCH_CONFIG_ID = 0n;
+export const CONTRACTS = {
+  registry: "0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7",
+  factory: "0x38D3ef3A06D18fA3286Fb5dEAfe611be725fcD15",
+  router: "0xc6E9a8E1a99023B67067B8A3605403b8d7B3A157",
+  lens: "0xb4c202910C40C3A83F6C55683460790AaEc487d4",
+  poolManager: "0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1",
+} as const satisfies Record<string, Address>;
 
 /**
  * Club = wallets holding at least `minHold` of the official token. Only Club members can launch.
@@ -70,7 +52,8 @@ export const DEFAULT_LAUNCH_CONFIG_ID = 0n;
  * so the team can launch the official token itself.
  */
 export const CLUB = {
-  token: (process.env.NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS || "0xacF1d42DCD5F48C724bE493Bd7cC14b671D1E788") as Address | "",
+  /** Not launched yet: until it is, only CLUB_ALLOWLIST wallets count as Club. */
+  token: (process.env.NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS || "") as Address | "",
   symbol: process.env.NEXT_PUBLIC_OFFICIAL_TOKEN_SYMBOL || "KEKR",
   minHold: Number(process.env.NEXT_PUBLIC_CLUB_MIN_HOLD || 1_000_000),
   freeMessagesPerDay: Number(process.env.FREE_MESSAGES_PER_DAY || 5),
@@ -78,7 +61,7 @@ export const CLUB = {
   apiDailyClub: 1000,
 };
 
-/** LLM Gateway credits: top ups are paid in ETH to the treasury and credited in USD. */
+/** LLM Gateway credits: top ups are paid in HYPE to the treasury and credited in USD. */
 export const LLM = {
   treasury: (process.env.NEXT_PUBLIC_TREASURY_ADDRESS || "") as Address | "",
   minTopUpUsd: Number(process.env.NEXT_PUBLIC_LLM_MIN_TOPUP_USD || 1),

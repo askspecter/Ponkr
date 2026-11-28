@@ -1,19 +1,20 @@
-import { allLaunches, sync } from "@/lib/server/indexer";
-import { ethUsd } from "@/lib/server/price";
+import { viaAppSet } from "@/lib/server/indexer";
+import { nativeUsd } from "@/lib/server/price";
+import { platformStats } from "@/lib/server/tokens";
 import { handle, json } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   return handle(async () => {
-    await sync({ wait: allLaunches().length === 0 });
-    const ls = allLaunches();
-    const now = Date.now() / 1000;
+    const [s, usd, app] = await Promise.all([platformStats(), nativeUsd(), viaAppSet()]);
     return json({
-      totalLaunches: ls.length,
-      launches24h: ls.filter((l) => l.timestamp > now - 86400).length,
-      appLaunches: ls.filter((l) => l.viaApp).length,
-      ethUsd: await ethUsd(),
+      totalLaunches: s.tokensLaunched,
+      launches24h: s.launched24h,
+      appLaunches: app.size,
+      nativeUsd: usd,
+      /** Kept for older clients: the native asset's USD price (HYPE). */
+      ethUsd: usd,
     });
   });
 }

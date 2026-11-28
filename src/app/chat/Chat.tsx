@@ -8,7 +8,7 @@ import { Logo } from "@/components/Logo";
 import { Markdown } from "@/components/Markdown";
 import { TxCard } from "@/components/TxCard";
 import { useAuth } from "@/hooks/useAuth";
-import { EXPLORER } from "@/lib/config";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import type { TxReq } from "@/hooks/useTxRunner";
 
 type Action =
@@ -30,7 +30,7 @@ const suggestions = [
   ["Graduating", "Show the tokens closest to graduating"],
   ["My bags", "What's in my wallet?"],
   ["Launch", "Launch a token called Moon Cat, ticker MCAT, generate a logo"],
-  ["Buy", "Buy 0.005 ETH of the newest token"],
+  ["Buy", "Buy 0.5 HYPE of the newest token"],
   ["Fees", "How much can I claim in creator fees?"],
 ];
 
@@ -161,7 +161,7 @@ export function Chat() {
                         <div className="display text-lg font-bold text-acid">${a.symbol} is live</div>
                         <div className="mono mt-2 flex gap-4 text-xs">
                           {a.token && <Link href={`/token/${a.token}`} className="underline">Token page</Link>}
-                          <a href={`${EXPLORER}/tx/${a.txHash}`} target="_blank" rel="noreferrer" className="text-muted underline">Transaction</a>
+                          <ExplorerLink hash={a.txHash} className="text-muted underline">Transaction</ExplorerLink>
                         </div>
                       </div>
                     ),

@@ -2,7 +2,7 @@
 
 import { SignInButton } from "@/components/Providers";
 import { useAuth } from "@/hooks/useAuth";
-import { EXPLORER } from "@/lib/config";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import { useTxRunner, type TxReq } from "@/hooks/useTxRunner";
 
 export function TxCard({ title, txs, summary, onDone }: { title: string; txs: TxReq[]; summary?: Record<string, string>; onDone?: (hash?: string) => void }) {
@@ -23,7 +23,7 @@ export function TxCard({ title, txs, summary, onDone }: { title: string; txs: Tx
       {!isConnected ? (
         <SignInButton />
       ) : status.state === "done" ? (
-        <a className="text-sm text-up underline" href={`${EXPLORER}/tx/${status.hash}`} target="_blank" rel="noreferrer">Confirmed. View transaction</a>
+        <ExplorerLink hash={status.hash} className="text-sm text-up underline" fallback="Confirmed.">Confirmed. View transaction</ExplorerLink>
       ) : (
         <button className="btn btn-primary w-full" disabled={busy} onClick={() => run(txs).then((h) => onDone?.(h)).catch(() => {})}>
           {status.state === "signing" ? `Confirm in wallet (${status.step}/${status.total})` : status.state === "pending" ? `Pending (${status.step}/${status.total})…` : "Confirm"}

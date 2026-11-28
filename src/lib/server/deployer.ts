@@ -1,15 +1,14 @@
 import "server-only";
-import { createWalletClient, decodeEventLog, http, type Address, type Hex } from "viem";
+import { createWalletClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { factoryAbi } from "../abis";
-import { RPC_URL, robinhoodChain } from "../config";
+import { elysium } from "../config";
 import { markViaApp } from "./indexer";
-import { rpc } from "./rpc";
-import { buildLaunch, type LaunchInput } from "./tx";
+import { rpc, SERVER_RPC } from "./rpc";
+import { buildLaunch, launchedFrom, type LaunchInput } from "./tx";
 import { kvGet, kvIncr } from "./store";
 
 /**
- * Gas-sponsored launches: the platform wallet pays the launch fee + gas and sets the
+ * Gas-sponsored launches: the platform wallet pays the launch fee and gas (in HYPE) and sets the
  * user's address as the creator fee recipient, so 100% of creator fees go to the user.
  */
 export function deployerEnabled() {
@@ -34,29 +33,17 @@ export async function checkLaunchQuota(identity: string) {
 
 export async function sponsoredLaunch(input: LaunchInput, identity: string) {
   if (input.initialBuyEth && Number(input.initialBuyEth) > 0) {
-    throw new Error("Sponsored launches cannot include an initial buy. Launch from your own wallet to snipe proof buy at launch.");
+    throw new Error("Sponsored launches cannot include an initial buy. Launch from your own wallet to make a first buy at launch.");
   }
   const commit = await checkLaunchQuota(identity);
   const acct = account();
   const built = await buildLaunch(input, acct.address);
-  const wallet = createWalletClient({ account: acct, chain: robinhoodChain, transport: http(process.env.RPC_URL || RPC_URL) });
+  const wallet = createWalletClient({ account: acct, chain: elysium, transport: http(SERVER_RPC) });
   const hash = await wallet.sendTransaction({ to: built.tx.to, data: built.tx.data, value: BigInt(built.tx.value) });
   const receipt = await rpc().waitForTransactionReceipt({ hash, timeout: 60_000 });
   if (receipt.status !== "success") throw new Error(`Launch transaction reverted: ${hash}`);
-  let token: Address | undefined = built.predicted?.token;
-  let curve: Address | undefined = built.predicted?.curve;
-  for (const log of receipt.logs) {
-    try {
-      const d = decodeEventLog({ abi: factoryAbi, data: log.data, topics: log.topics });
-      if (d.eventName === "TokenLaunched") {
-        token = d.args.token;
-        curve = d.args.curve;
-      }
-    } catch {
-      /* not ours */
-    }
-  }
+  const launched = launchedFrom(receipt.logs as never) ?? built.predicted;
   await commit();
-  if (token) await markViaApp(token);
-  return { txHash: hash, token, curve, feeRecipient: built.params.creatorFeeRecipient, symbol: built.params.symbol, name: built.params.name };
+  if (launched?.token) await markViaApp(launched.token);
+  return { txHash: hash, token: launched?.token, poolId: launched?.poolId, feeRecipient: input.feeRecipient, symbol: built.params.symbol, name: built.params.name };
 }

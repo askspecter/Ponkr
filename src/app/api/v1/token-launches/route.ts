@@ -11,9 +11,9 @@ export async function GET(req: Request) {
     return json({
       total: r.total,
       launches: r.items.map((t) => ({
-        tokenAddress: t.token, curveAddress: t.curve, name: t.name, symbol: t.symbol, image: t.logo, description: t.description,
+        tokenAddress: t.token, poolId: t.poolId, quote: t.quoteSymbol, name: t.name, symbol: t.symbol, image: t.logo, description: t.description,
         creator: t.creator, launchedAt: t.timestamp, txHash: t.txHash, priceUsd: t.priceUsd, marketCapUsd: t.marketCapUsd,
-        bondingProgress: t.progress, graduated: t.live.graduated, socials: t.socials,
+        graduationProgress: t.progress, graduated: t.live.graduated, tradingFeePct: t.live.feePips / 10_000, socials: t.socials,
       })),
     });
   });

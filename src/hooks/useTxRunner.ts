@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useAccount, useConfig, useSwitchChain } from "wagmi";
 import { sendTransaction, waitForTransactionReceipt } from "wagmi/actions";
 import type { Address, Hex } from "viem";
-import { robinhoodChain } from "@/lib/config";
+import { elysium } from "@/lib/config";
 
 export interface TxReq {
   to: Address;
@@ -24,13 +24,13 @@ export function useTxRunner() {
   async function run(txs: TxReq[]) {
     if (!isConnected) throw new Error("Connect your wallet first");
     try {
-      if (chainId !== robinhoodChain.id) await switchChainAsync({ chainId: robinhoodChain.id });
+      if (chainId !== elysium.id) await switchChainAsync({ chainId: elysium.id });
       let last: Hex | undefined;
       for (let i = 0; i < txs.length; i++) {
         setStatus({ step: i + 1, total: txs.length, state: "signing" });
-        const hash = await sendTransaction(config, { to: txs[i].to, data: txs[i].data, value: BigInt(txs[i].value), chainId: robinhoodChain.id });
+        const hash = await sendTransaction(config, { to: txs[i].to, data: txs[i].data, value: BigInt(txs[i].value), chainId: elysium.id });
         setStatus({ step: i + 1, total: txs.length, state: "pending", hash });
-        const r = await waitForTransactionReceipt(config, { hash, chainId: robinhoodChain.id });
+        const r = await waitForTransactionReceipt(config, { hash, chainId: elysium.id });
         if (r.status !== "success") throw new Error("Transaction reverted");
         last = hash;
       }

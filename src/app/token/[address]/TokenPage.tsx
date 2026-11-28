@@ -7,7 +7,8 @@ import { Check, Copy, ExternalLink, Globe, Send, Share2 } from "lucide-react";
 import { PriceChart } from "@/components/PriceChart";
 import { Progress, TokenAvatar } from "@/components/TokenBits";
 import { TradePanel } from "@/components/TradePanel";
-import { EXPLORER } from "@/lib/config";
+import { ChainMark } from "@/components/ChainBadge";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import { fmtNum, fmtPrice, fmtUsd, shortAddr, timeAgo } from "@/lib/format";
 import type { TokenView, Trade } from "@/lib/types";
 
@@ -28,7 +29,6 @@ export function TokenPage({ address }: { address: string }) {
     retry: 20,
     retryDelay: 3000,
   });
-  const stats = useQuery({ queryKey: ["stats"], queryFn: async () => (await (await fetch("/api/stats")).json()) as { ethUsd: number } });
 
   const shell = "mx-auto w-full max-w-6xl px-4 py-8 md:px-8 md:py-10";
   if (isLoading) {
@@ -52,10 +52,9 @@ export function TokenPage({ address }: { address: string }) {
   }
 
   const t = data.token;
-  const ethUsd = stats.data?.ethUsd ?? (t.priceEth ? t.priceUsd / t.priceEth : 0);
+  const Q = t.quoteSymbol;
+  const quoteUsd = t.priceEth ? t.priceUsd / t.priceEth : 0;
   const socials = Object.entries(t.socials).filter(([, v]) => v);
-  const raised = Number(formatUnits(BigInt(t.live.realQuote), 18));
-  const threshold = Number(formatUnits(BigInt(t.threshold), 18));
   const change = t.change24h;
   const copy = (what: "addr" | "link", text: string) => {
     void navigator.clipboard.writeText(text);
@@ -66,9 +65,9 @@ export function TokenPage({ address }: { address: string }) {
   const tweet = `https://x.com/intent/post?text=${encodeURIComponent(`$${t.symbol} on @kekr_app`)}&url=${encodeURIComponent(shareUrl)}`;
 
   const tiles: [string, string, string?][] = [
-    ["Price", usd ? fmtPrice(t.priceUsd) : `${fmtPrice(t.priceEth, "")} ETH`],
-    ["Market cap", usd ? fmtUsd(t.marketCapUsd) : `${fmtNum(t.marketCapEth)} ETH`],
-    ["24h volume", t.volume24hEth ? (usd ? fmtUsd(t.volume24hEth * ethUsd) : `${fmtNum(t.volume24hEth)} ETH`) : "n/a"],
+    ["Price", usd ? fmtPrice(t.priceUsd) : `${fmtPrice(t.priceEth, "")} ${Q}`],
+    ["Market cap", usd ? fmtUsd(t.marketCapUsd) : `${fmtNum(t.marketCapEth)} ${Q}`],
+    ["24h volume", t.volume24hEth ? (usd ? fmtUsd(t.volume24hUsd ?? t.volume24hEth * quoteUsd) : `${fmtNum(t.volume24hEth)} ${Q}`) : "n/a"],
     ["24h change", change !== undefined ? `${change >= 0 ? "+" : ""}${change.toFixed(1)}%` : "n/a", change === undefined ? "" : change >= 0 ? "text-up" : "text-down"],
   ];
 
@@ -88,10 +87,9 @@ export function TokenPage({ address }: { address: string }) {
               <button onClick={() => copy("addr", t.token)} className="mono flex items-center gap-1.5 rounded border border-line px-2 py-1 text-muted hover:text-fg">
                 {shortAddr(t.token, 5)} {copied === "addr" ? <Check size={12} className="text-acid" /> : <Copy size={12} />}
               </button>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <span className="flex items-center gap-1.5 rounded border border-line px-2 py-1 text-muted"><img src="/robinhood-chain.png" alt="" className="h-3.5 w-3.5 rounded-sm" />Robinhood Chain</span>
+              <span className="flex items-center gap-1.5 rounded border border-line px-2 py-1 text-muted"><ChainMark size={14} />Elysium</span>
               <span className="rounded border border-line px-2 py-1 text-muted">Launched {timeAgo(t.timestamp)}</span>
-              <a href={`${EXPLORER}/address/${t.creator}`} target="_blank" rel="noreferrer" className="mono rounded border border-line px-2 py-1 text-muted hover:text-fg">by {shortAddr(t.creator)}</a>
+              <ExplorerLink address={t.creator} className="mono rounded border border-line px-2 py-1 text-muted hover:text-fg" fallback={`by ${shortAddr(t.creator)}`}>by {shortAddr(t.creator)}</ExplorerLink>
               {socials.map(([k, v]) => (
                 <a key={k} href={v.startsWith("http") ? v : `https://${v}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded border border-line px-2 py-1 text-fg/80 hover:border-accent hover:text-fg">
                   {k === "website" ? <Globe size={12} /> : k === "telegram" ? <Send size={12} /> : <ExternalLink size={12} />} {SOCIAL_LABEL[k] ?? k}
@@ -124,9 +122,9 @@ export function TokenPage({ address }: { address: string }) {
           <div className="card p-4">
             <div className="mb-2 flex items-center justify-between">
               <span className="label mb-0">Price chart</span>
-              <button onClick={() => setUsd(!usd)} className="mono rounded border border-line px-2 py-1 text-[11px] text-muted hover:text-fg">{usd ? "USD" : "ETH"} ⇄</button>
+              <button onClick={() => setUsd(!usd)} className="mono rounded border border-line px-2 py-1 text-[11px] text-muted hover:text-fg">{usd ? "USD" : Q} ⇄</button>
             </div>
-            <PriceChart trades={data.trades} ethUsd={ethUsd} usd={usd} />
+            <PriceChart token={t.token} quoteUsd={quoteUsd} usd={usd} />
           </div>
           <div className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -137,18 +135,18 @@ export function TokenPage({ address }: { address: string }) {
               <table className="w-full min-w-[520px] text-xs">
                 <thead className="sticky top-0 bg-panel">
                   <tr className="text-left">
-                    {["Type", "ETH", `$${t.symbol}`, "Trader", "Time", ""].map((h, i) => <th key={i} className={`label mb-0 py-2.5 font-normal ${i === 0 ? "px-4" : ""} ${i === 5 ? "pr-4" : ""}`}>{h}</th>)}
+                    {["Type", Q, `$${t.symbol}`, "Trader", "Time", ""].map((h, i) => <th key={i} className={`label mb-0 py-2.5 font-normal ${i === 0 ? "px-4" : ""} ${i === 5 ? "pr-4" : ""}`}>{h}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {data.trades.map((tr) => (
                     <tr key={tr.txHash + tr.side + tr.tokens} className="border-t border-line/60 hover:bg-panel-2">
                       <td className="px-4 py-2.5"><span className={`tag ${tr.side === "buy" ? "bg-up/15 text-up" : "bg-down/15 text-down"}`}>{tr.side}</span></td>
-                      <td className="mono">{Number(formatUnits(BigInt(tr.quote), 18)).toFixed(5)}</td>
+                      <td className="mono">{fmtNum(Number(formatUnits(BigInt(tr.quote), t.quoteDecimals)), 5)}</td>
                       <td className="mono">{fmtNum(Number(formatUnits(BigInt(tr.tokens), 18)))}</td>
-                      <td className="mono"><a href={`${EXPLORER}/address/${tr.trader}`} target="_blank" rel="noreferrer" className="text-muted hover:text-fg">{shortAddr(tr.trader)}</a></td>
+                      <td className="mono"><ExplorerLink address={tr.trader} className="text-muted hover:text-fg" fallback={shortAddr(tr.trader)}>{shortAddr(tr.trader)}</ExplorerLink></td>
                       <td className="text-muted">{tr.timestamp ? timeAgo(tr.timestamp) : "n/a"}</td>
-                      <td className="pr-4 text-right"><a href={`${EXPLORER}/tx/${tr.txHash}`} target="_blank" rel="noreferrer" className="inline-flex text-muted hover:text-acid" aria-label="View transaction"><ExternalLink size={13} /></a></td>
+                      <td className="pr-4 text-right"><ExplorerLink hash={tr.txHash} className="inline-flex text-muted hover:text-acid"><ExternalLink size={13} /></ExplorerLink></td>
                     </tr>
                   ))}
                 </tbody>
@@ -161,19 +159,19 @@ export function TokenPage({ address }: { address: string }) {
         <aside className="space-y-6">
           <TradePanel t={t} />
           <div className="card p-5">
-            <div className="flex items-baseline justify-between"><span className="label mb-0">Bonding curve</span><span className="mono text-sm">{t.progress.toFixed(1)}%</span></div>
+            <div className="flex items-baseline justify-between"><span className="label mb-0">Graduation</span><span className="mono text-sm">{t.progress.toFixed(1)}%</span></div>
             <div className="mt-3"><Progress pct={t.progress} graduated={t.live.graduated} /></div>
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              {t.live.graduated ? "Graduated. Liquidity is locked forever in a Uniswap v4 pool." : `${fmtNum(raised, 4)} of ${fmtNum(threshold)} ETH raised. At ${fmtNum(threshold)} ETH the token graduates to a locked Uniswap v4 pool.`}
+              {t.live.graduated ? "Graduated. It keeps trading in the same Uniswap v4 pool, with its launch liquidity locked forever." : "Progress to the graduation line in its Uniswap v4 pool. Nothing migrates: the token trades in this pool for life, with its launch liquidity locked forever."}
             </p>
           </div>
           <div className="card divide-y divide-line/60 text-xs">
-            <Row k="Supply" v="1,000,000,000" />
-            <Row k="Trading fee" v={`${Number(t.live.feeBps) / 100}%`} />
-            <Row k="Creator tax" v={`${Number(t.live.creatorTaxBps) / 100}%`} />
-            <Row k="Token" v={<a href={`${EXPLORER}/token/${t.token}`} target="_blank" rel="noreferrer" className="mono hover:text-acid">{shortAddr(t.token)}</a>} />
-            <Row k="Curve" v={<a href={`${EXPLORER}/address/${t.curve}`} target="_blank" rel="noreferrer" className="mono hover:text-acid">{shortAddr(t.curve)}</a>} />
-            {t.txHash && <Row k="Launch tx" v={<a href={`${EXPLORER}/tx/${t.txHash}`} target="_blank" rel="noreferrer" className="mono hover:text-acid">{shortAddr(t.txHash)}</a>} />}
+            <Row k="Supply" v={fmtNum(Number(formatUnits(BigInt(t.supply || "0"), 18)))} />
+            <Row k="Trading fee" v={`${t.live.feePips / 10_000}%`} />
+            <Row k="Paired with" v={Q} />
+            <Row k="Holders" v={(t.holders ?? t.live.holders).toLocaleString("en-US")} />
+            <Row k="Token" v={<button onClick={() => copy("addr", t.token)} className="mono hover:text-acid">{shortAddr(t.token)}</button>} />
+            {t.txHash && <Row k="Launch tx" v={<ExplorerLink hash={t.txHash} className="mono hover:text-acid" fallback={shortAddr(t.txHash)}>{shortAddr(t.txHash)}</ExplorerLink>} />}
           </div>
         </aside>
       </div>

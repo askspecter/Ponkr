@@ -37,7 +37,7 @@ export async function POST(req: Request) {
         case "settings":
           return json({ settings: await updateSettings(owner, body.settings as never) });
         case "withdraw":
-          return json({ hashes: await withdrawAll(owner) });
+          return json(await withdrawAll(owner));
         default:
           return err("Unknown action.");
       }

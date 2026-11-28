@@ -30,9 +30,10 @@ export function fmtPrice(n: number, prefix = "$") {
   return prefix + n.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "");
 }
 
+/** Native amounts (HYPE). */
 export function fmtEth(wei: bigint | string, digits = 4) {
   const v = Number(formatUnits(BigInt(wei), 18));
-  return fmtNum(v, digits) + " ETH";
+  return fmtNum(v, digits) + " HYPE";
 }
 
 export function timeAgo(tsSec: number) {

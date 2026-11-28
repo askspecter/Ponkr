@@ -8,7 +8,7 @@ export const contentType = "image/png";
 const PILLS = ["AI trading agent", "Token launchpad", "300+ AI models"];
 
 export default async function Image() {
-  const text = "KekrTalk to trade.Type to launch.AI trading agentToken launchpad300+ AI modelskekr.appRobinhood Chain·";
+  const text = "KekrTalk to trade.Type to launch.AI trading agentToken launchpad300+ AI modelskekr.appElysium·";
   const fonts = await ogFonts(text);
   return new ImageResponse(
     (
@@ -30,7 +30,7 @@ export default async function Image() {
             <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               <div style={{ fontSize: 96, color: C.fg, letterSpacing: -4, lineHeight: 1 }}>Kekr</div>
               <div style={{ display: "flex", fontFamily: "Mono", fontSize: 18, color: C.bg, background: C.acid, padding: "6px 12px", borderRadius: 6, marginTop: 14 }}>
-                Robinhood Chain
+                Elysium
               </div>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

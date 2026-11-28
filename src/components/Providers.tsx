@@ -6,12 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { WagmiProvider, createConfig, http, useAccount, useConnect, useDisconnect } from "wagmi";
 import { injected } from "wagmi/connectors";
-import { robinhoodChain, RPC_URL } from "@/lib/config";
+import { elysium, RPC_URL } from "@/lib/config";
 import { shortAddr } from "@/lib/format";
 import { AuthContext, type AuthState } from "@/hooks/useAuth";
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
-const transports = { [robinhoodChain.id]: http(RPC_URL) };
+const transports = { [elysium.id]: http(RPC_URL) };
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 function PrivyAuthBridge({ children }: { children: React.ReactNode }) {
@@ -77,8 +77,8 @@ function InjectedAuthBridge({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-const privyWagmi = createPrivyWagmiConfig({ chains: [robinhoodChain], transports, ssr: true });
-const plainWagmi = createConfig({ chains: [robinhoodChain], transports, connectors: [injected()], ssr: true });
+const privyWagmi = createPrivyWagmiConfig({ chains: [elysium], transports, ssr: true });
+const plainWagmi = createConfig({ chains: [elysium], transports, connectors: [injected()], ssr: true });
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }));
@@ -106,8 +106,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
           showWalletLoginFirst: false,
         },
         embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } },
-        defaultChain: robinhoodChain,
-        supportedChains: [robinhoodChain],
+        defaultChain: elysium,
+        supportedChains: [elysium],
       }}
     >
       <QueryClientProvider client={qc}>

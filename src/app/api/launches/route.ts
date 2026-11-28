@@ -12,6 +12,7 @@ export async function GET(req: Request) {
       creator: u.searchParams.get("creator") || undefined,
       limit: Math.min(Number(u.searchParams.get("limit") || 50), 100),
       offset: Number(u.searchParams.get("offset") || 0),
+      nativeOnly: u.searchParams.get("native") === "1",
     });
     return json(r);
   });

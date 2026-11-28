@@ -1,27 +1,35 @@
 import "server-only";
+import { api } from "./indexer";
 
-let cached = { eth: Number(process.env.FALLBACK_ETH_USD || 3500), btc: Number(process.env.FALLBACK_BTC_USD || 90000), at: 0 };
+/** USD prices of the quote assets, from the launchpad's config (priced from HyperCore). */
+let cached = { native: Number(process.env.FALLBACK_HYPE_USD || 40), quotes: new Map<string, number>(), at: 0 };
 
 async function refresh() {
   if (Date.now() - cached.at < 60_000) return;
   try {
-    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum,bitcoin&vs_currencies=usd", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-    });
-    const j = (await r.json()) as { ethereum?: { usd?: number }; bitcoin?: { usd?: number } };
-    cached = { eth: j.ethereum?.usd ?? cached.eth, btc: j.bitcoin?.usd ?? cached.btc, at: Date.now() };
+    const c = await api<{ quotes: { address: string; native: boolean; usd: number | null }[] }>("/api/config", 60_000);
+    const quotes = new Map<string, number>();
+    let native = cached.native;
+    for (const q of c.quotes) {
+      if (q.usd) quotes.set(q.address.toLowerCase(), q.usd);
+      if (q.native && q.usd) native = q.usd;
+    }
+    cached = { native, quotes, at: Date.now() };
   } catch {
     cached.at = Date.now() - 30_000; // retry in 30s
   }
 }
 
-export async function ethUsd(): Promise<number> {
+/** USD per HYPE. */
+export async function nativeUsd(): Promise<number> {
   await refresh();
-  return cached.eth;
+  return cached.native;
 }
 
-export async function prices() {
+/** Kept for older callers: the native asset's USD price (HYPE). */
+export const ethUsd = nativeUsd;
+
+export async function quoteUsd(address: string): Promise<number | undefined> {
   await refresh();
-  return { eth: cached.eth, btc: cached.btc };
+  return cached.quotes.get(address.toLowerCase());
 }

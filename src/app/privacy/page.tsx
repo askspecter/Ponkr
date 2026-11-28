@@ -49,7 +49,7 @@ export default function Privacy() {
 
       <section id="overview">
         <h2>1. Overview</h2>
-        <p>Kekr is a non custodial interface for Robinhood Chain. Most of what you do with Kekr happens on a public blockchain, which we do not control. This policy covers information that Kekr itself processes when you use the Service.</p>
+        <p>Kekr is a non custodial interface for Elysium. Most of what you do with Kekr happens on a public blockchain, which we do not control. This policy covers information that Kekr itself processes when you use the Service.</p>
       </section>
 
       <section id="collect">
@@ -71,7 +71,7 @@ export default function Privacy() {
 
       <section id="onchain">
         <h2>3. Public blockchain data</h2>
-        <p>Transactions on Robinhood Chain, including trades, launches, balances and wallet addresses, are public and permanent by design. Kekr reads this public data to show prices, portfolios, leaderboards and metrics. We cannot modify or delete information recorded on a blockchain. Token logos and metadata stored on IPFS are also public and cannot be removed by us.</p>
+        <p>Transactions on Elysium, including trades, launches, balances and wallet addresses, are public and permanent by design. Kekr reads this public data to show prices, portfolios, leaderboards and metrics. We cannot modify or delete information recorded on a blockchain. Token logos and metadata stored on IPFS are also public and cannot be removed by us.</p>
       </section>
 
       <section id="use">

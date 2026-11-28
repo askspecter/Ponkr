@@ -10,7 +10,7 @@ import { EmptyState, PageShell } from "@/components/Page";
 import { SignInButton } from "@/components/Providers";
 import { useAuth } from "@/hooks/useAuth";
 import { useTxRunner } from "@/hooks/useTxRunner";
-import { EXPLORER } from "@/lib/config";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import { fmtNum, fmtUsd, shortAddr, timeAgo } from "@/lib/format";
 
 interface Rule { id: string; kind: "buy" | "sell" | "follow"; status: "active" | "done" | "cancelled" | "failed"; label: string; createdAt: number; firedAt?: number; txHash?: string; lastError?: string }
@@ -108,7 +108,7 @@ export default function AutopilotPage() {
           <ol className="mt-4 space-y-3 text-sm text-muted">
             {[
               ["Create", "Kekr makes a separate wallet just for Autopilot. Your main wallet is never touched."],
-              ["Fund", "Send it a budget, for example 0.05 ETH. That is all Autopilot can ever spend."],
+              ["Fund", "Send it a budget, for example 2 HYPE. That is all Autopilot can ever spend."],
               ["Set rules", "Buy when a market cap drops, take profit when it pumps, or buy every launch from a creator."],
               ["Withdraw", "Send everything back to your own wallet with one click, any time."],
             ].map(([t, s], i) => (
@@ -128,7 +128,7 @@ export default function AutopilotPage() {
               <h2 className="display text-xl font-bold">Rules</h2>
               <span className="mono text-xs text-muted">Checked about every minute</span>
             </div>
-            {!d.rules.length && <p className="card px-4 py-8 text-center text-sm text-muted">No rules yet. Add one above, or tell Kekr in <Link href="/chat" className="text-fg underline decoration-accent underline-offset-4">chat</Link>: “Buy 0.01 ETH of $GM if market cap drops to $20K”.</p>}
+            {!d.rules.length && <p className="card px-4 py-8 text-center text-sm text-muted">No rules yet. Add one above, or tell Kekr in <Link href="/chat" className="text-fg underline decoration-accent underline-offset-4">chat</Link>: “Buy 1 HYPE of $UNSEEN if market cap drops to $200K”.</p>}
             <div className="space-y-2">
               {d.rules.map((r) => (
                 <div key={r.id} className="card flex flex-wrap items-center gap-3 px-4 py-3">
@@ -141,7 +141,7 @@ export default function AutopilotPage() {
                       {r.lastError && r.status === "active" ? <span className="text-down"> · waiting: {r.lastError}</span> : ""}
                     </div>
                   </div>
-                  {r.txHash && <a href={`${EXPLORER}/tx/${r.txHash}`} target="_blank" rel="noreferrer" className="text-muted hover:text-acid" aria-label="View transaction"><ExternalLink size={15} /></a>}
+                  {r.txHash && <ExplorerLink hash={r.txHash} className="text-muted hover:text-acid"><ExternalLink size={15} /></ExplorerLink>}
                   {r.status === "active" && <button className="btn btn-ghost px-3 py-1.5 text-xs" disabled={busy === "cancel"} onClick={() => act("cancel", { id: r.id })}><X size={13} /> Cancel</button>}
                 </div>
               ))}
@@ -164,7 +164,7 @@ function WalletCard({ d, busy, onFund, onAct }: { d: Overview; busy?: string; on
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="label">Autopilot balance</div>
-          <div className="display text-4xl font-bold">{d.eth.toFixed(d.eth < 1 ? 5 : 3)} <span className="text-2xl text-muted">ETH</span></div>
+          <div className="display text-4xl font-bold">{d.eth.toFixed(d.eth < 1 ? 5 : 3)} <span className="text-2xl text-muted">HYPE</span></div>
           <button onClick={() => { void navigator.clipboard.writeText(d.address!); setCopied(true); setTimeout(() => setCopied(false), 1300); }} className="mono mt-2 flex items-center gap-2 text-sm text-muted hover:text-acid">
             {shortAddr(d.address!, 5)} {copied ? <Check size={13} className="text-acid" /> : <Copy size={13} />}
           </button>
@@ -173,7 +173,7 @@ function WalletCard({ d, busy, onFund, onAct }: { d: Overview; busy?: string; on
       </div>
 
       <div className="mt-5">
-        <div className="mono flex justify-between text-xs text-muted"><span>Spent today</span><span>{d.spentToday.toFixed(4)} / {d.settings.dailyLimitEth} ETH</span></div>
+        <div className="mono flex justify-between text-xs text-muted"><span>Spent today</span><span>{d.spentToday.toFixed(4)} / {d.settings.dailyLimitEth} HYPE</span></div>
         <div className="mt-2 h-2 overflow-hidden rounded bg-panel-2"><div className="h-full bg-acid" style={{ width: `${pct}%` }} /></div>
       </div>
 
@@ -188,12 +188,12 @@ function WalletCard({ d, busy, onFund, onAct }: { d: Overview; busy?: string; on
           {d.settings.paused ? <><Play size={16} /> Resume</> : <><Pause size={16} /> Pause</>}
         </button>
       </div>
-      {confirmOut && <p className="mt-2 text-xs text-muted">Sends all tokens and ETH in the Autopilot wallet back to your own wallet.</p>}
+      {confirmOut && <p className="mt-2 text-xs text-muted">Sends every token, then the HYPE, in the Autopilot wallet back to your own wallet. Elysium takes one transaction at a time, so this can take two presses.</p>}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
         <span className="text-muted">Daily limit</span>
         <input className="input w-28 py-1.5" inputMode="decimal" placeholder={String(d.settings.dailyLimitEth)} value={limit} onChange={(e) => setLimit(e.target.value.replace(/[^0-9.]/g, ""))} />
-        <span className="text-muted">ETH</span>
+        <span className="text-muted">HYPE</span>
         <button className="btn btn-ghost px-3 py-1.5 text-xs" disabled={!limit || busy === "settings"} onClick={async () => { await onAct("settings", { settings: { dailyLimitEth: Number(limit) } }); setLimit(""); }}>Save</button>
       </div>
 
@@ -211,7 +211,7 @@ function WalletCard({ d, busy, onFund, onAct }: { d: Overview; busy?: string; on
   );
 }
 
-const METRICS = [["mcapUsd", "Market cap ($)"], ["priceUsd", "Price ($)"], ["progress", "Curve progress (%)"]] as const;
+const METRICS = [["mcapUsd", "Market cap ($)"], ["priceUsd", "Price ($)"], ["progress", "Graduation (%)"]] as const;
 
 function RuleForm({ busy, onCreate }: { busy: boolean; onCreate: (r: Record<string, unknown>) => Promise<unknown> }) {
   const [kind, setKind] = useState<"buy" | "sell" | "follow">("buy");
@@ -246,7 +246,7 @@ function RuleForm({ busy, onCreate }: { busy: boolean; onCreate: (r: Record<stri
       {kind === "follow" ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <label className="sm:col-span-3"><span className="label">Creator wallet</span><input id="ap-creator" className="input mono" placeholder="0x…" value={creator} onChange={(e) => setCreator(e.target.value.trim())} /></label>
-          <label><span className="label">ETH per launch</span><input id="ap-follow-eth" className="input" inputMode="decimal" placeholder="0.005" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
+          <label><span className="label">HYPE per launch</span><input id="ap-follow-eth" className="input" inputMode="decimal" placeholder="0.5" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
           <label><span className="label">Up to</span><input id="ap-follow-max" className="input" inputMode="numeric" value={maxBuys} onChange={(e) => setMaxBuys(e.target.value.replace(/[^0-9]/g, ""))} /></label>
           <p className="self-end pb-2 text-xs text-muted">Buys every token this wallet launches from now on.</p>
         </div>
@@ -262,11 +262,11 @@ function RuleForm({ busy, onCreate }: { busy: boolean; onCreate: (r: Record<stri
               <input id="ap-value" className="input" inputMode="decimal" placeholder={metric === "progress" ? "90" : metric === "priceUsd" ? "0.00002" : "20000"} value={value} onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))} />
             </div>
           </label>
-          <label><span className="label">{kind === "buy" ? "Buy with (ETH)" : "Sell (% of bag)"}</span><input id="ap-amount" className="input" inputMode="decimal" placeholder={kind === "buy" ? "0.01" : "50"} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
+          <label><span className="label">{kind === "buy" ? "Buy with (HYPE)" : "Sell (% of bag)"}</span><input id="ap-amount" className="input" inputMode="decimal" placeholder={kind === "buy" ? "1" : "50"} value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted">Sell rules sell what the Autopilot wallet holds. Max {kind === "sell" ? "100%" : "0.1 ETH"} per trade.</p>
+        <p className="text-xs text-muted">Sell rules sell what the Autopilot wallet holds. Max {kind === "sell" ? "100%" : "5 HYPE"} per trade.</p>
         <button className="btn btn-primary" disabled={busy}>{busy ? "Saving" : "Add rule"}</button>
       </div>
     </form>
@@ -275,7 +275,7 @@ function RuleForm({ busy, onCreate }: { busy: boolean; onCreate: (r: Record<stri
 
 function FundModal({ open, onClose, to, onDone }: { open: boolean; onClose: () => void; to: Address; onDone: () => void }) {
   const { run, status, reset } = useTxRunner();
-  const [amount, setAmount] = useState("0.02");
+  const [amount, setAmount] = useState("2");
   const [err, setErr] = useState<string>();
   const busy = status.state === "signing" || status.state === "pending";
   async function send() {
@@ -283,7 +283,7 @@ function FundModal({ open, onClose, to, onDone }: { open: boolean; onClose: () =
     reset();
     if (!(Number(amount) > 0)) return setErr("Enter an amount.");
     try {
-      await run([{ to, data: "0x", value: parseEther(amount as `${number}`).toString(), description: `Fund Autopilot with ${amount} ETH` }]);
+      await run([{ to, data: "0x", value: parseEther(amount as `${number}`).toString(), description: `Fund Autopilot with ${amount} HYPE` }]);
       onDone();
     } catch (e) {
       setErr((e as { shortMessage?: string }).shortMessage || (e as Error).message);
@@ -291,13 +291,13 @@ function FundModal({ open, onClose, to, onDone }: { open: boolean; onClose: () =
   }
   return (
     <Modal open={open} onClose={onClose} title="Fund Autopilot">
-      <p className="text-sm text-muted">Send ETH from your wallet to your Autopilot wallet. Autopilot can only spend what is here, up to your daily limit.</p>
+      <p className="text-sm text-muted">Send HYPE from your wallet to your Autopilot wallet. Autopilot can only spend what is here, up to your daily limit.</p>
       <div className="mt-4 grid grid-cols-4 gap-2">
-        {["0.01", "0.02", "0.05", "0.1"].map((v) => <button key={v} type="button" onClick={() => setAmount(v)} className={`btn ${amount === v ? "btn-primary" : "btn-ghost"} px-2 py-2 text-sm`}>{v}</button>)}
+        {["1", "2", "5", "10"].map((v) => <button key={v} type="button" onClick={() => setAmount(v)} className={`btn ${amount === v ? "btn-primary" : "btn-ghost"} px-2 py-2 text-sm`}>{v}</button>)}
       </div>
-      <label className="mt-4 block"><span className="label">Amount (ETH)</span><input id="ap-fund" className="input text-lg" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
-      <button className="btn btn-primary mt-5 w-full" disabled={busy} onClick={send}>{status.state === "signing" ? "Confirm in wallet" : status.state === "pending" ? "Sending" : `Send ${amount} ETH`}</button>
-      {status.state === "done" && <a className="mt-3 block text-center text-sm text-up underline" href={`${EXPLORER}/tx/${status.hash}`} target="_blank" rel="noreferrer">Funded. View transaction</a>}
+      <label className="mt-4 block"><span className="label">Amount (HYPE)</span><input id="ap-fund" className="input text-lg" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
+      <button className="btn btn-primary mt-5 w-full" disabled={busy} onClick={send}>{status.state === "signing" ? "Confirm in wallet" : status.state === "pending" ? "Sending" : `Send ${amount} HYPE`}</button>
+      {status.state === "done" && <ExplorerLink hash={status.hash} className="mt-3 block text-center text-sm text-up underline" fallback="Funded.">Funded. View transaction</ExplorerLink>}
       {err && <p className="mt-3 text-center text-sm text-down">{err}</p>}
     </Modal>
   );

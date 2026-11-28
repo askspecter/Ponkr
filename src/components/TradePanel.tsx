@@ -7,7 +7,8 @@ import { useBalance, useReadContract } from "wagmi";
 import { SignInButton } from "@/components/Providers";
 import { useAuth } from "@/hooks/useAuth";
 import { tokenAbi } from "@/lib/abis";
-import { EXPLORER, robinhoodChain } from "@/lib/config";
+import { elysium, NATIVE_SYMBOL } from "@/lib/config";
+import { ExplorerLink } from "@/components/ExplorerLink";
 import { fmtNum } from "@/lib/format";
 import { useTxRunner } from "@/hooks/useTxRunner";
 import type { TokenView } from "@/lib/types";
@@ -20,8 +21,8 @@ export function TradePanel({ t }: { t: TokenView }) {
   const [slip, setSlip] = useState(3);
   const [err, setErr] = useState<string>();
   const { run, status, reset } = useTxRunner();
-  const eth = useBalance({ address, chainId: robinhoodChain.id, query: { enabled: !!address } });
-  const bal = useReadContract({ address: t.token, abi: tokenAbi, functionName: "balanceOf", args: address ? [address] : undefined, chainId: robinhoodChain.id, query: { enabled: !!address } });
+  const eth = useBalance({ address, chainId: elysium.id, query: { enabled: !!address } });
+  const bal = useReadContract({ address: t.token, abi: tokenAbi, functionName: "balanceOf", args: address ? [address] : undefined, chainId: elysium.id, query: { enabled: !!address } });
 
   const valid = (() => {
     try {
@@ -38,7 +39,7 @@ export function TradePanel({ t }: { t: TokenView }) {
       const r = await fetch(`/api/quote?token=${t.token}&side=${side}&amount=${amount}${address ? `&wallet=${address}` : ""}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
-      return j as { graduated: boolean; amountOut: string; fees: string; priceImpactBps: string; snipeTaxBps: string };
+      return j as { amountOut: string; feePips: number; snipeFee: boolean };
     },
   });
 
@@ -59,18 +60,9 @@ export function TradePanel({ t }: { t: TokenView }) {
     }
   }
 
-  if (t.live.graduated) {
-    return (
-      <div className="card p-5 text-sm">
-        <div className="label text-up">Graduated</div>
-        <p className="mt-2 text-muted">Liquidity for ${t.symbol} now lives in a permanently locked Uniswap v4 pool. Trade it on any Uniswap v4 compatible interface on Robinhood Chain.</p>
-        <a className="btn btn-ghost mt-4 w-full" href={`${EXPLORER}/token/${t.token}`} target="_blank" rel="noreferrer">View on explorer</a>
-      </div>
-    );
-  }
-  if (!t.isNative) return <div className="card p-5 text-sm text-muted">This token is paired with a non ETH asset. Trading it here is coming soon.</div>;
+  if (!t.isNative) return <div className="card p-5 text-sm text-muted">${t.symbol} is paired with {t.quoteSymbol}. Kekr trades {NATIVE_SYMBOL} pairs for now.</div>;
 
-  const presets = side === "buy" ? ["0.001", "0.005", "0.01", "0.05"] : ["25", "50", "75", "100"];
+  const presets = side === "buy" ? ["0.1", "0.5", "1", "5"] : ["25", "50", "75", "100"];
   const tokenBal = (bal.data as bigint | undefined) ?? 0n;
 
   return (
@@ -82,7 +74,7 @@ export function TradePanel({ t }: { t: TokenView }) {
       </div>
       <div className="mt-4">
         <div className="mb-1 flex justify-between text-xs text-muted">
-          <span>{side === "buy" ? "You pay (ETH)" : `You sell ($${t.symbol})`}</span>
+          <span>{side === "buy" ? `You pay (${NATIVE_SYMBOL})` : `You sell ($${t.symbol})`}</span>
           {address && <span>Bal: {side === "buy" ? fmtNum(Number(eth.data?.formatted ?? 0), 4) : fmtNum(Number(formatUnits(tokenBal, 18)))}</span>}
         </div>
         <input className="input text-lg" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.0" />
@@ -93,10 +85,9 @@ export function TradePanel({ t }: { t: TokenView }) {
         </div>
       </div>
       <div className="mt-4 space-y-1 text-xs">
-        <div className="flex justify-between"><span className="text-muted">You receive (est.)</span><span className="mono">{q.data ? (side === "buy" ? `${fmtNum(Number(formatUnits(BigInt(q.data.amountOut), 18)))} $${t.symbol}` : `${Number(formatUnits(BigInt(q.data.amountOut), 18)).toFixed(6)} ETH`) : "n/a"}</span></div>
-        <div className="flex justify-between"><span className="text-muted">Fees</span><span className="mono">{q.data ? `${Number(formatUnits(BigInt(q.data.fees), 18)).toFixed(6)} ETH` : "n/a"}</span></div>
-        <div className="flex justify-between"><span className="text-muted">Price impact</span><span className="mono">{q.data ? `${(Number(q.data.priceImpactBps) / 100).toFixed(2)}%` : "n/a"}</span></div>
-        {q.data && Number(q.data.snipeTaxBps) > 0 && <div className="flex justify-between text-down"><span>Anti snipe tax</span><span>{Number(q.data.snipeTaxBps) / 100}%</span></div>}
+        <div className="flex justify-between"><span className="text-muted">You receive (est.)</span><span className="mono">{q.data ? (side === "buy" ? `${fmtNum(Number(formatUnits(BigInt(q.data.amountOut), 18)))} $${t.symbol}` : `${Number(formatUnits(BigInt(q.data.amountOut), 18)).toFixed(6)} ${NATIVE_SYMBOL}`) : "n/a"}</span></div>
+        <div className="flex justify-between"><span className="text-muted">Trading fee</span><span className="mono">{((q.data?.feePips ?? t.live.feePips) / 10_000).toFixed(q.data?.snipeFee ? 1 : 0)}%</span></div>
+        {q.data?.snipeFee && <div className="flex justify-between text-down"><span>Anti-snipe window</span><span>buys pay more right now</span></div>}
         <div className="flex items-center justify-between"><span className="text-muted">Slippage</span>
           <span className="flex gap-1">{[1, 3, 5, 10].map((s) => <button key={s} onClick={() => setSlip(s)} className={`rounded px-1.5 ${slip === s ? "bg-panel-2 text-fg" : "text-muted"}`}>{s}%</button>)}</span>
         </div>
@@ -107,7 +98,7 @@ export function TradePanel({ t }: { t: TokenView }) {
             {status.state === "signing" ? `Confirm in wallet (${status.step}/${status.total})` : status.state === "pending" ? "Pending…" : side === "buy" ? `Buy $${t.symbol}` : `Sell $${t.symbol}`}
           </button>
         )}
-        {status.state === "done" && <a className="mt-2 block text-center text-xs text-up underline" href={`${EXPLORER}/tx/${status.hash}`} target="_blank" rel="noreferrer">Done. View transaction</a>}
+        {status.state === "done" && <ExplorerLink hash={status.hash} className="mt-2 block text-center text-xs text-up underline" fallback="Done.">Done. View transaction</ExplorerLink>}
         {(err || q.error) && <p className="mt-2 text-xs text-down">{err || (q.error as Error).message}</p>}
       </div>
     </div>

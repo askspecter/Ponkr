@@ -27,7 +27,7 @@ try {
   switch (cmd) {
     case "launches": {
       const j = await api(`/api/v1/token-launches?sort=${f.sort || "latest"}&limit=${f.limit || 20}`);
-      for (const l of j.launches) console.log(`${("$" + l.symbol).padEnd(12)} ${usd(l.marketCapUsd).padStart(10)}  ${l.graduated ? "graduated" : l.bondingProgress.toFixed(1) + "%"}  ${l.tokenAddress}`);
+      for (const l of j.launches) console.log(`${("$" + l.symbol).padEnd(12)} ${usd(l.marketCapUsd).padStart(10)}  ${l.graduated ? "graduated" : l.graduationProgress.toFixed(1) + "%"}  ${l.tokenAddress}`);
       break;
     }
     case "token": {
@@ -52,14 +52,14 @@ try {
       }
       const j = await api("/api/v1/token-launches/deploy", {
         method: "POST",
-        body: JSON.stringify({ name: f.name, symbol: f.symbol, image, description: f.description, feeRecipient: f["fee-recipient"], creatorTaxBps: f.tax ? Math.round(Number(f.tax) * 100) : undefined, socials: { twitter: f.twitter || "", website: f.website || "", telegram: f.telegram || "" } }),
+        body: JSON.stringify({ name: f.name, symbol: f.symbol, image, description: f.description, feeRecipient: f["fee-recipient"], feePct: f.fee ? Number(f.fee) : undefined, socials: { twitter: f.twitter || "", website: f.website || "", telegram: f.telegram || "" } }),
       });
       console.log(`🚀 launched $${f.symbol.toUpperCase()}\n  token ${j.tokenAddress}\n  tx    ${j.txHash}\n  page  ${HOST}/token/${j.tokenAddress}`);
       break;
     }
     case "fees": {
       const j = await api(`/api/v1/token-launches/${f._[0]}/fees`);
-      console.log(`claimable: ${Number(j.claimableEth) / 1e18} ETH (${usd(j.claimableUsd)})`);
+      console.log(`claimable: ${Number(j.claimableEth) / 1e18} HYPE (${usd(j.claimableUsd)})`);
       for (const t of j.tokens) console.log(`  $${t.token.symbol}  ${usd(t.token.marketCapUsd)}`);
       break;
     }
@@ -75,7 +75,7 @@ try {
       break;
     }
     default:
-      console.log(`kekr <command>\n  launches [--sort latest|mcap|progress|graduated] [--limit 20]\n  token <ticker|address>\n  launch --name --symbol --image [--fee-recipient] [--description] [--tax]\n  fees <wallet>\n  prompt "<text>"\n\nenv: KEKR_HOST, KEKR_API_KEY`);
+      console.log(`kekr <command>\n  launches [--sort trending|latest|mcap|volume|progress|graduated] [--limit 20]\n  token <ticker|address>\n  launch --name --symbol --image [--fee-recipient] [--description] [--fee 1|2|3|5|10]\n  fees <wallet>\n  prompt "<text>"\n\nenv: KEKR_HOST, KEKR_API_KEY`);
   }
 } catch (e) {
   console.error("error:", e.message);

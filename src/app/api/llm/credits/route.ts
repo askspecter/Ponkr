@@ -4,7 +4,7 @@ import { err, handle, json } from "@/lib/server/http";
 
 export const maxDuration = 90;
 
-/** POST { txHash, address } after paying ETH to the treasury. */
+/** POST { txHash, address } after paying HYPE to the treasury. */
 export async function POST(req: Request) {
   return handle(async () => {
     const b = (await req.json()) as { txHash?: string; address?: string };

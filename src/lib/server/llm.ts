@@ -237,7 +237,7 @@ export interface TopUp {
   at: number;
 }
 
-/** Verifies an ETH payment to the treasury and credits its USD value. */
+/** Verifies a HYPE payment to the treasury and credits its USD value. */
 export async function creditTopUp(txHash: Hex, wallets: Address[]) {
   if (!LLM.treasury) throw new Error("Top ups are not configured on this deployment yet.");
   if (await kvSIsMember("llm:topups", txHash.toLowerCase())) throw new Error("This payment was already credited.");

@@ -1,15 +1,15 @@
 import "server-only";
 import { createPublicClient, http, toHex, type Address, type Hex, type PublicClient } from "viem";
-import { RPC_URL, robinhoodChain } from "../config";
+import { RPC_URL, elysium, elysiumRpc } from "../config";
 
-export const SERVER_RPC = process.env.RPC_URL || RPC_URL;
+export const SERVER_RPC = elysiumRpc(process.env.RPC_URL) || RPC_URL;
 
 let client: PublicClient | undefined;
 
 export function rpc(): PublicClient {
   if (!client) {
     client = createPublicClient({
-      chain: robinhoodChain,
+      chain: elysium,
       transport: http(SERVER_RPC, {
         retryCount: 5,
         retryDelay: 600,

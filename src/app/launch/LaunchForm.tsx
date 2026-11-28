@@ -14,7 +14,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { TokenAvatar, Progress } from "@/components/TokenBits";
 import { useTxRunner } from "@/hooks/useTxRunner";
 import { sponsoredLaunchMessage } from "@/lib/messages";
-import { EXPLORER, ipfsToHttp } from "@/lib/config";
+import { ipfsToHttp } from "@/lib/config";
+import { ExplorerLink } from "@/components/ExplorerLink";
+
+const FEES = [1, 2, 3, 5, 10] as const;
+const SNIPE: [number, string][] = [[0, "Off"], [5, "5 seconds"], [10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"], [900, "15 minutes"], [1800, "30 minutes"]];
 
 export function LaunchForm() {
   const { address, authHeaders } = useAuth();
@@ -24,7 +28,7 @@ export function LaunchForm() {
   const { data: club } = useClub();
   const cfg = club;
 
-  const [f, setF] = useState({ name: "", symbol: "", description: "", logo: "", twitter: "", telegram: "", website: "", discord: "", farcaster: "", feeRecipient: "", creatorTax: 1, buyback: false, initialBuy: "", mode: "wallet" as "wallet" | "sponsored" });
+  const [f, setF] = useState({ name: "", symbol: "", description: "", logo: "", twitter: "", telegram: "", website: "", discord: "", farcaster: "", feeRecipient: "", feePct: 1, antiSnipe: 0, initialBuy: "", mode: "wallet" as "wallet" | "sponsored" });
   const [preview, setPreview] = useState<string>();
   const [logoError, setLogoError] = useState<string>();
   const [uploading, setUploading] = useState(false);
@@ -73,8 +77,8 @@ export function LaunchForm() {
       description: f.description,
       socials: { twitter: f.twitter, telegram: f.telegram, website: f.website, discord: f.discord, farcaster: f.farcaster },
       feeRecipient: f.feeRecipient,
-      creatorTaxBps: Math.round(f.creatorTax * 100),
-      buybackEnabled: f.buyback,
+      feePct: f.feePct,
+      antiSnipeSec: f.antiSnipe,
     };
     setBusy(true);
     try {
@@ -149,11 +153,21 @@ export function LaunchForm() {
               <p className="mt-1 text-xs text-muted">Receives the creator share of every trade. Use a teammate, treasury or splitter contract to redirect fees.</p>
             </div>
             <div>
-              <label className="label">Creator tax: {f.creatorTax}%</label>
-              <input type="range" min={0} max={10} step={0.5} value={f.creatorTax} onChange={(e) => setF({ ...f, creatorTax: Number(e.target.value) })} className="w-full accent-[var(--accent)]" />
-              <p className="text-xs text-muted">Extra fee on each trade paid 100% to you, on top of your 70% share of the 1% trading fee. Fixed at launch.</p>
+              <label className="label">Trading fee</label>
+              <div className="grid grid-cols-5 gap-1 rounded-md bg-panel-2 p-1">
+                {FEES.map((v) => (
+                  <button key={v} type="button" onClick={() => setF({ ...f, feePct: v })} className={`rounded py-1.5 text-sm font-semibold ${f.feePct === v ? "bg-panel text-fg" : "text-muted"}`}>{v}%</button>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-muted">Charged on every trade. Part of it goes to the fee recipient for as long as the token trades. Fixed at launch, and it can only be lowered later.</p>
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.buyback} onChange={(e) => setF({ ...f, buyback: e.target.checked })} /> Route part of fees to automatic token buybacks (vested)</label>
+            <div>
+              <label className="label">Anti-snipe</label>
+              <select className="input" value={f.antiSnipe} onChange={(e) => setF({ ...f, antiSnipe: Number(e.target.value) })}>
+                {SNIPE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-muted">For the first moments after launch, buys pay up to 99%, falling to the trading fee. Sales and your own first buy never pay it.</p>
+            </div>
           </div>
         </details>
       </div>
@@ -166,13 +180,13 @@ export function LaunchForm() {
             <div><div className="font-semibold">{f.name || "Token name"}</div><div className="text-sm text-muted">${f.symbol || "TICKER"}</div></div>
           </div>
           <div className="mt-4"><Progress pct={0} /></div>
-          <div className="mt-1 text-right text-[11px] text-muted">0% bonded</div>
+          <div className="mt-1 flex justify-between text-[11px] text-muted"><span>{f.feePct}% fee</span><span>0% to graduation</span></div>
         </div>
         <div className="card space-y-4 p-5">
           <div className="label">Launch mode</div>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setF({ ...f, mode: "wallet" })} className={`rounded-md border p-3 text-left text-xs ${f.mode === "wallet" ? "border-accent" : "border-line"}`}>
-              <div className="font-semibold text-sm">My wallet</div>Pay ~0.0005 ETH + gas. Optional first buy.
+              <div className="font-semibold text-sm">My wallet</div>Pay a little HYPE for gas. Optional first buy.
             </button>
             <button type="button" disabled={!cfg?.sponsoredLaunches} onClick={() => setF({ ...f, mode: "sponsored" })} className={`rounded-md border p-3 text-left text-xs disabled:opacity-40 ${f.mode === "sponsored" ? "border-accent" : "border-line"}`}>
               <div className="font-semibold text-sm">Gasless</div>{cfg?.sponsoredLaunches ? "We pay the launch. Sign a message." : "Unavailable"}
@@ -180,9 +194,9 @@ export function LaunchForm() {
           </div>
           {f.mode === "wallet" && (
             <div>
-              <label className="label">Initial buy (ETH, optional)</label>
-              <input className="input" inputMode="decimal" value={f.initialBuy} onChange={set("initialBuy")} placeholder="0.01" />
-              <p className="mt-1 text-xs text-muted">Bought in the same transaction, exempt from the anti snipe tax.</p>
+              <label className="label">First buy (HYPE, optional)</label>
+              <input className="input" inputMode="decimal" value={f.initialBuy} onChange={set("initialBuy")} placeholder="1" />
+              <p className="mt-1 text-xs text-muted">Bought in the launch transaction, before anyone else can trade.</p>
             </div>
           )}
           {!address ? (
@@ -191,7 +205,7 @@ export function LaunchForm() {
             <div className="rounded-md border border-acid/40 bg-acid/5 p-4 text-sm">
               <div className="flex items-center gap-2 font-semibold text-acid"><Lock size={15} /> Club members only</div>
               <p className="mt-1 text-muted">
-                Hold {CLUB.minHold.toLocaleString("en-US")} ${CLUB.symbol} to launch. You hold {fmtNum(club.balance, 0)}.
+                {CLUB.token ? <>Hold {CLUB.minHold.toLocaleString("en-US")} ${CLUB.symbol} to launch. You hold {fmtNum(club.balance, 0)}.</> : <>Launching is open to Club members. Club membership opens with the official token, coming soon.</>}
               </p>
               <Link href="/club" className="btn btn-acid mt-3 w-full">Join Club</Link>
             </div>
@@ -202,7 +216,7 @@ export function LaunchForm() {
           )}
           {!f.logo && <p className="text-xs text-muted">Upload a logo to continue.</p>}
           {error && <p className="text-xs text-down">{error}</p>}
-          {done?.tx && <a className="block text-xs text-up underline" href={`${EXPLORER}/tx/${done.tx}`} target="_blank" rel="noreferrer">Launched. View transaction</a>}
+          {done?.tx && <ExplorerLink hash={done.tx} className="block text-xs text-up underline" fallback="Launched. Opening your token…">Launched. View transaction</ExplorerLink>}
         </div>
       </div>
     </form>

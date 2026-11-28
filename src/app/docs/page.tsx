@@ -5,7 +5,7 @@ import { BRAND, CLUB } from "@/lib/config";
 
 export const metadata = { title: "Documentation", description: "Everything you need to trade, launch and build with Kekr." };
 
-const hold = `${CLUB.minHold.toLocaleString("en-US")} $${CLUB.symbol}`;
+const hold = CLUB.token ? `${CLUB.minHold.toLocaleString("en-US")} $${CLUB.symbol}` : "";
 
 const toc: TocItem[] = [
   { id: "introduction", title: "Introduction", group: "Getting started" },
@@ -56,23 +56,23 @@ export default function Docs() {
     <DocLayout
       eyebrow="Documentation"
       title="Build, trade and launch with Kekr"
-      intro={<>Kekr is an onchain agent for Robinhood Chain. This guide covers the product end to end: how accounts work, how the launchpad prices and graduates tokens, how creators earn, and how to integrate through the API and CLI.</>}
+      intro={<>Kekr is an onchain agent for Elysium. This guide covers the product end to end: how accounts work, how the launchpad prices and graduates tokens, how creators earn, and how to integrate through the API and CLI.</>}
       toc={toc}
     >
       <section id="introduction">
         <h2>Introduction</h2>
         <p>
           Kekr turns plain language into onchain actions. Ask it what is trending, how a token is doing, or to buy, sell or launch, and it
-          answers with live data and a ready to sign transaction. Every token launched through Kekr trades on a fair bonding curve and
-          graduates into a permanently locked Uniswap v4 pool.
+          answers with live data and a ready to sign transaction. Every token launched through Kekr trades in its own Uniswap v4 pool and
+          keeps its launch liquidity locked forever.
         </p>
         <T
           head={["Surface", "What you can do"]}
           rows={[
             [<Link key="c" href="/chat">Chat</Link>, "Research tokens, quote and place trades, launch tokens and check fees in conversation."],
-            [<Link key="d" href="/launches">Discover</Link>, "Browse every token on the launchpad by freshness, size or bonding progress."],
+            [<Link key="d" href="/launches">Discover</Link>, "Browse every token on the launchpad by momentum, freshness, size or graduation progress."],
             [<Link key="l" href="/launch">Launch</Link>, "Full control launch form for Club members, with socials, fee routing and an initial buy."],
-            [<Link key="t" href="/trade">Trade</Link>, "One tap buys across the most active curves."],
+            [<Link key="t" href="/trade">Trade</Link>, "One tap buys across the most active HYPE pairs."],
             [<Link key="f" href="/fees">Creator fees</Link>, "Track and claim what your tokens have earned."],
             [<Link key="a" href="/api-keys">API and CLI</Link>, "Automate prompts, launches and market data from your own code."],
           ]}
@@ -86,10 +86,10 @@ export default function Docs() {
         <h2>Quickstart</h2>
         <ol>
           <li><strong>Sign in.</strong> Use email, SMS, X, Farcaster, Telegram or an existing wallet. A secure embedded wallet is created for you if you do not have one.</li>
-          <li><strong>Fund your wallet.</strong> Send a little ETH on Robinhood Chain to the address shown in the account menu. Gas on Robinhood Chain costs a fraction of a cent.</li>
-          <li><strong>Ask the agent.</strong> Try &ldquo;what is closest to graduating?&rdquo; or &ldquo;buy 0.005 ETH of $MCAT&rdquo;.</li>
+          <li><strong>Fund your wallet.</strong> Send a little HYPE on Elysium to the address shown in the account menu. HYPE reaches Elysium from HyperEVM through its bridge.</li>
+          <li><strong>Ask the agent.</strong> Try &ldquo;what is closest to graduating?&rdquo; or &ldquo;buy 0.5 HYPE of $MCAT&rdquo;.</li>
           <li><strong>Confirm.</strong> Review the transaction card and approve it in your wallet.</li>
-          <li><strong>Launch.</strong> Hold {hold} to join Club, then launch from chat or the <Link href="/launch">launch form</Link>.</li>
+          <li><strong>Launch.</strong> {hold ? <>Hold {hold} to join Club</> : <>Join Club when it opens</>}, then launch from chat or the <Link href="/launch">launch form</Link>.</li>
         </ol>
       </section>
 
@@ -97,17 +97,17 @@ export default function Docs() {
         <h2>Accounts and wallets</h2>
         <p>
           Sign in is handled by a dedicated authentication provider. You can use email, SMS, X, Farcaster or Telegram, or connect a wallet you
-          already own. Social and email accounts receive an embedded wallet on Robinhood Chain the first time they sign in.
+          already own. Social and email accounts receive an embedded wallet on Elysium the first time they sign in.
         </p>
         <h3>Your wallet address</h3>
-        <p>Open the account menu at the bottom of the sidebar to copy your address. Use it to deposit ETH or tokens, and as the fee recipient for your launches.</p>
+        <p>Open the account menu at the bottom of the sidebar to copy your address. Use it to deposit HYPE or tokens, and as the fee recipient for your launches.</p>
         <h3>Network</h3>
         <T
           head={["Setting", "Value"]}
           rows={[
-            ["Network", "Robinhood Chain"],
-            ["Chain ID", <code key="c">4663</code>],
-            ["Gas token", "ETH"],
+            ["Network", "Elysium (settles to HyperEVM)"],
+            ["Chain ID", <code key="c">99901</code>],
+            ["Gas token", "HYPE"],
             ["Block time", "About 100 ms"],
           ]}
         />
@@ -116,8 +116,8 @@ export default function Docs() {
       <section id="club">
         <h2>Club membership</h2>
         <p>
-          Club is the membership tier for builders on Kekr. There is nothing to buy or renew: membership is read live from your wallet. Hold at
-          least <strong>{hold}</strong> in the wallet you sign in with and you are in.
+          Club is the membership tier for builders on Kekr. There is nothing to buy or renew: membership is read live from your wallet.
+          {hold ? <> Hold at least <strong>{hold}</strong> in the wallet you sign in with and you are in.</> : <> It opens with the official Kekr token, coming soon.</>}
         </p>
         <T
           head={["Benefit", "Everyone", "Club"]}
@@ -139,9 +139,9 @@ export default function Docs() {
           rows={[
             ["Discover tokens", "“What launched in the last hour?” · “Show the biggest tokens.”"],
             ["Token research", "“How is $MCAT doing?” · “Who created this token?”"],
-            ["Quotes", "“How many $MCAT do I get for 0.01 ETH?”"],
+            ["Quotes", "“How many $MCAT do I get for 1 HYPE?”"],
             ["Trading", "“Buy $20 of $MCAT.” · “Sell 50% of my $DOG.”"],
-            ["Launching", "“Launch Moon Cat, ticker MCAT, generate a logo, 2% creator tax.”"],
+            ["Launching", "“Launch Moon Cat, ticker MCAT, generate a logo, 2% trading fee.”"],
             ["Portfolio", "“What is in my wallet?”"],
             ["Creator fees", "“How much can I claim?” · “Claim my fees.”"],
           ]}
@@ -155,32 +155,40 @@ export default function Docs() {
       <section id="trading">
         <h2>Trading</h2>
         <p>
-          Before graduation, every token trades against its own bonding curve. The curve is a constant product market with virtual ETH
-          liquidity, so the price rises smoothly as tokens are bought and falls as they are sold. There is always liquidity on the curve.
+          Every token on the Kekr launchpad trades in its own Uniswap v4 pool from its very first block. There is no bonding curve and
+          nothing ever migrates: the pool a token launches in is its market for life, and its launch liquidity is locked forever, so there
+          is always liquidity to trade against.
         </p>
         <h3>How a quote is calculated</h3>
         <ul>
-          <li><strong>Buys:</strong> fees are taken from the ETH you send, then the remainder is priced on the curve.</li>
-          <li><strong>Sells:</strong> tokens are priced on the curve first, then fees are taken from the ETH you receive.</li>
+          <li><strong>Quotes are exact:</strong> Kekr asks the pool&apos;s router what a trade returns after every fee, so the estimate you see is what the trade pays out at that moment.</li>
+          <li><strong>Buys:</strong> you pay in HYPE. The trading fee is taken from what you send, and the rest is swapped in the pool.</li>
+          <li><strong>Sells:</strong> your tokens are swapped first, then the fee comes off the HYPE you receive. The first sale of a token asks for a one time approval.</li>
           <li><strong>Slippage:</strong> defaults to 3%. If the price moves further than that before your transaction lands, it reverts and you keep your funds.</li>
         </ul>
-        <h3>Anti snipe protection</h3>
-        <p>Buys in the first seconds after a launch pay a steep, rapidly decaying tax that starts near 99%. This removes the advantage of bots buying in the same block as the launch. Creators can buy in the launch transaction itself, which is exempt.</p>
-        <h3>After graduation</h3>
-        <p>Graduated tokens trade in their Uniswap v4 pool. Their prices and market caps on Kekr are read directly from that pool.</p>
+        <h3>How transactions land</h3>
+        <p>
+          Elysium takes transactions through an inbox on HyperEVM. A trade usually lands within 30 seconds, and a wallet sends one transaction
+          at a time: Kekr waits for each to land before asking for the next. Until it lands a transaction is public, so set slippage as you
+          would on any public network.
+        </p>
+        <h3>Anti-snipe protection</h3>
+        <p>A creator can switch on an anti-snipe window at launch. Inside it, buys pay a fee that starts near 99% and falls in a straight line to the normal fee, over 5 seconds to 30 minutes. Sales never pay it, and neither does the creator&apos;s own first buy in the launch transaction.</p>
+        <h3>Pairs</h3>
+        <p>Most tokens are paired with HYPE. Some pair with other assets; Kekr shows them all and trades the HYPE pairs.</p>
       </section>
 
       <section id="launching">
         <h2>Launching a token</h2>
-        <Callout title="Club only">Launching is available to Club members. Hold {hold} in your wallet to unlock it.</Callout>
-        <h3>Token economics</h3>
+        <Callout title="Club only">{hold ? <>Launching is available to Club members. Hold {hold} in your wallet to unlock it.</> : <>Launching is available to Club members. Membership opens with the official Kekr token, coming soon.</>}</Callout>
+        <h3>The token you get</h3>
         <T
           head={["Parameter", "Value"]}
           rows={[
-            ["Total supply", "1,000,000,000, fixed and not mintable"],
-            ["Sold on the curve", "About 71% of supply"],
-            ["Graduation target", "4.2 ETH raised on the curve"],
-            ["Launch fee", "0.0005 ETH, waived for gasless launches"],
+            ["Total supply", "1,000,000,000"],
+            ["Token contract", "A plain ERC-20: no owner, no minting, no transfer tax, no pause. Supply can only fall, by burns."],
+            ["Liquidity", "The whole supply opens in its own Uniswap v4 pool, and the launch liquidity is locked forever."],
+            ["Launch fee", "Currently free. Any fee is shown before you sign."],
             ["Presale or team allocation", "None"],
           ]}
         />
@@ -189,18 +197,18 @@ export default function Docs() {
           head={["Field", "Notes"]}
           rows={[
             ["Name and ticker", "Up to 32 characters for the name, 1 to 10 letters or digits for the ticker."],
-            ["Logo", "Stored permanently in public file storage. PNG, JPEG, GIF or WebP up to 5 MB."],
+            ["Logo", "Stored permanently on IPFS. PNG, JPEG, GIF or WebP up to 5 MB."],
             ["Description and socials", "Shown on the token page: X, Telegram, website, Discord and Farcaster."],
-            ["Fee recipient", "The wallet that receives the creator share. Defaults to you. Point it at a teammate, a treasury or a splitter contract to share fees."],
-            ["Creator tax", "An extra 0 to 10% on every trade, paid entirely to the fee recipient. Fixed at launch."],
-            ["Buybacks", "Optionally route part of the fees into automatic buybacks of your token. Bought tokens vest over five years."],
-            ["Initial buy", "Buy in the launch transaction itself, exempt from the anti snipe tax. Wallet launches only."],
+            ["Trading fee", "1, 2, 3, 5 or 10% on every trade. Fixed at launch; it can only be lowered later."],
+            ["Fee recipient", "The wallet that receives the creator share. Defaults to you."],
+            ["Anti-snipe", "Off, or a window of 5 seconds to 30 minutes after launch."],
+            ["First buy", "Buy in the launch transaction itself, before anyone else can trade. Wallet launches only."],
           ]}
         />
         <h3>Launch modes</h3>
         <ul>
-          <li><strong>Your wallet:</strong> you pay the launch fee and gas, and can include an initial buy.</li>
-          <li><strong>Gasless:</strong> Kekr pays the launch and you sign a free message. The fee recipient is still you. Limited per day.</li>
+          <li><strong>Your wallet:</strong> you pay the gas in HYPE, and can include a first buy.</li>
+          <li><strong>Gasless:</strong> Kekr sends the launch and you sign a free message. The fee recipient is still you. Limited per day.</li>
         </ul>
       </section>
 
@@ -209,18 +217,16 @@ export default function Docs() {
         <T
           head={["Fee", "Rate", "Goes to"]}
           rows={[
-            ["Trading fee", "1% of every buy and sell", "70% to the creator, 30% to the protocol"],
-            ["Creator tax", "0 to 10%, chosen at launch", "100% to the creator"],
-            ["Anti snipe tax", "Starts near 99%, gone within seconds", "Protocol"],
-            ["Launch fee", "0.0005 ETH", "Protocol"],
+            ["Trading fee", "1% to 10% of every buy and sell, set at launch", "Split between the creator, the protocol and, once a token has grown, its liquidity. The split for each token is read from its pool."],
+            ["Anti-snipe fee", "Optional, starts near 99% and falls to the trading fee", "Buys inside the window only"],
+            ["Launch fee", "Currently free", "Protocol"],
           ]}
         />
-        <p>Fees apply both on the curve and after graduation, so creators keep earning for the life of the token.</p>
+        <p>Fees apply on every trade for as long as the token trades, so creators keep earning for the life of the token.</p>
         <h3>Claiming</h3>
         <ol>
           <li>Open <Link href="/fees">Creator fees</Link> with the fee recipient wallet.</li>
-          <li>Use <strong>Sweep and claim</strong> on a token to move its accrued fees into escrow and claim them in one flow.</li>
-          <li>Use <strong>Claim ETH</strong> to withdraw everything already in escrow.</li>
+          <li>Each token that pays you shows what you can claim now. Use <strong>Claim</strong> on one, or <strong>Claim all</strong>.</li>
         </ol>
         <p>You can also ask the agent to &ldquo;claim my fees&rdquo;.</p>
       </section>
@@ -228,13 +234,13 @@ export default function Docs() {
       <section id="graduation">
         <h2>Graduation</h2>
         <p>
-          When a curve raises its target, the token graduates. Trading on the curve stops, and the raised ETH plus a reserved slice of supply
-          seed a full range Uniswap v4 position. That position is held by a locker contract permanently, so the liquidity can never be pulled.
+          Graduation is a price line inside a token&apos;s pool, well above its opening price. Passing it moves nothing: there is no migration,
+          no second pool and no new address. It marks a token that has grown, and Kekr shows progress toward it on every token.
         </p>
         <ul>
-          <li>Graduation is automatic and can be completed by anyone.</li>
-          <li>The pool charges the same 1% fee through a hook, so creator earnings continue.</li>
-          <li>Token pages switch to pool pricing as soon as the pool exists.</li>
+          <li>Progress counts from the opening price to the line, from 0 to 100%.</li>
+          <li>A graduated token keeps trading exactly as before, in the same pool.</li>
+          <li>The launch liquidity stays locked forever, before and after.</li>
         </ul>
       </section>
 
@@ -322,7 +328,8 @@ curl {{HOST}}/api/v1/token-launches?limit=5`}</Code>
             [<code key="i">image</code>, "string", "Required. An https image URL or an ipfs:// URI."],
             [<code key="d">description</code>, "string", "Optional. Up to 500 characters."],
             [<code key="f">feeRecipient</code>, "address", "Optional. Defaults to the key owner."],
-            [<code key="c">creatorTaxBps</code>, "number", "Optional. 0 to 1000 (0 to 10%). Defaults to 100."],
+            [<code key="c">feePct</code>, "number", "Optional. Trading fee: 1, 2, 3, 5 or 10. Defaults to 1."],
+            [<code key="s">antiSnipeSec</code>, "number", "Optional. 0, 5, 10, 30, 60, 300, 900 or 1800. Defaults to 0."],
             [<code key="o">socials</code>, "object", "Optional. twitter, telegram, website, discord, farcaster."],
           ]}
         />
@@ -333,10 +340,10 @@ curl {{HOST}}/api/v1/token-launches?limit=5`}</Code>
     "name": "Moon Cat",
     "symbol": "MCAT",
     "image": "https://example.com/cat.png",
-    "creatorTaxBps": 100
+    "feePct": 1
   }'
 
-{"success":true,"tokenAddress":"0x...","curveAddress":"0x...","txHash":"0x...","feeRecipient":"0x..."}`}</Code>
+{"success":true,"tokenAddress":"0x...","poolId":"0x...","txHash":"0x...","feeRecipient":"0x..."}`}</Code>
       </section>
 
       <section id="data-api">
@@ -353,9 +360,9 @@ curl {{HOST}}/api/v1/token-launches?limit=5`}</Code>
           ]}
         />
         <Endpoint method="GET" path="/api/v1/tokens/{address or ticker}" />
-        <p>Returns the token with live price, market cap, bonding progress, fees, socials and its most recent trades.</p>
+        <p>Returns the token with live price, market cap, graduation progress, trading fee, socials and its most recent trades.</p>
         <Endpoint method="GET" path="/api/v1/quote?token=&side=buy&amount=0.01" />
-        <p>Quotes a buy (amount in ETH) or a sell (amount in tokens) without executing it.</p>
+        <p>Quotes a buy (amount in HYPE) or a sell (amount in tokens) without executing it.</p>
         <Endpoint method="GET" path="/api/v1/token-launches/{wallet}/fees" />
         <p>Returns claimable creator fees for a wallet together with an unsigned claim transaction.</p>
       </section>
@@ -376,7 +383,7 @@ curl {{HOST}}/api/v1/token-launches?limit=5`}</Code>
           ]}
         />
         <h3>Billing</h3>
-        <p>Usage is billed per token from a prepaid USD balance. Add credits with ETH on Robinhood Chain from the <Link href="/llm?tab=credits">Credits</Link> tab. Cached input tokens are billed at the cache rate where a model publishes one.</p>
+        <p>Usage is billed per token from a prepaid USD balance. Add credits with HYPE on Elysium from the <Link href="/llm?tab=credits">Credits</Link> tab. Cached input tokens are billed at the cache rate where a model publishes one.</p>
         <Code>{`curl {{HOST}}/api/llm/v1/chat/completions \\
   -H "Authorization: Bearer $KEKR_API_KEY" \\
   -H "content-type: application/json" \\
@@ -446,7 +453,7 @@ export KEKR_API_KEY=pk_your_key`}</Code>
         <h3>Does Kekr hold my keys?</h3>
         <p>No. Embedded wallets are secured by the authentication provider and only you can authorize transactions.</p>
         <h3>Why can&apos;t I launch?</h3>
-        <p>Launching requires Club membership. Hold {hold} in the wallet you sign in with, then refresh the <Link href="/club">Club</Link> page.</p>
+        <p>Launching requires Club membership. {hold ? <>Hold {hold} in the wallet you sign in with, then refresh the <Link href="/club">Club</Link> page.</> : <>Club opens with the official Kekr token; see the <Link href="/club">Club</Link> page.</>}</p>
         <h3>Can supply be minted later?</h3>
         <p>No. Supply is fixed at one billion at launch.</p>
         <h3>Can liquidity be removed after graduation?</h3>
@@ -462,13 +469,13 @@ export KEKR_API_KEY=pk_your_key`}</Code>
         <T
           head={["Term", "Definition"]}
           rows={[
-            ["Bonding curve", "A pricing contract that sells tokens at a price set by a formula, so there is always liquidity."],
-            ["Bonded", "The share of the graduation target already raised on the curve."],
-            ["Graduation", "The moment a curve fills and liquidity moves to a locked Uniswap v4 pool."],
+            ["Pool", "The Uniswap v4 pool a token trades in for life, with its launch liquidity locked forever."],
+            ["Graduation", "A price line in the pool that marks a token that has grown. Passing it moves nothing."],
+            ["HYPE", "The gas token of Elysium, and the asset most tokens are paired with."],
             ["Fee recipient", "The wallet that receives the creator share of fees for a token."],
             ["Creator tax", "An optional extra fee on every trade that goes entirely to the fee recipient."],
             ["Slippage", "The maximum price movement you accept between quote and execution."],
-            ["Club", `Wallets holding at least ${hold}. Required to launch.`],
+            ["Club", hold ? `Wallets holding at least ${hold}. Required to launch.` : "The membership that unlocks launching. Opens with the official Kekr token."],
           ]}
         />
       </section>

@@ -6,9 +6,9 @@ import { CLUB } from "@/lib/config";
 
 const steps = [
   ["01", "Say it", "Give the agent a name, a ticker and an image. Or use the launch form."],
-  ["02", "It ships", "Fixed 1B supply on a fair bonding curve priced in ETH. No presale, no team bag."],
+  ["02", "It ships", "1B supply, all of it in its own Uniswap v4 pool with the launch liquidity locked forever. No presale, no team bag."],
   ["03", "People trade", "Every buy and sell pays a fee. Your cut lands in your fee wallet."],
-  ["04", "It graduates", "At the raise target, liquidity moves to Uniswap v4 and stays locked forever."],
+  ["04", "It grows", "It trades in the same pool for life. Pass the graduation line and nothing moves: no migration, no new address."],
 ];
 
 export default function Home() {
@@ -53,9 +53,9 @@ export default function Home() {
         <div className="mt-6 grid gap-4 md:grid-cols-4">
           {[
             ["Supply", "1,000,000,000"],
-            ["Trading fee", "1% per trade"],
-            ["Creator cut", "70% of fees + up to 10% tax"],
-            ["Graduation", "4.2 ETH raised"],
+            ["Trading fee", "1% to 10%, you choose"],
+            ["Liquidity", "Locked forever"],
+            ["Paired with", "HYPE on Elysium"],
           ].map(([k, v]) => (
             <div key={k} className="card p-5"><div className="label">{k}</div><div className="display text-lg font-bold">{v}</div></div>
           ))}
@@ -66,7 +66,7 @@ export default function Home() {
         <div className="card-hard flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center">
           <div>
             <h2 className="display text-3xl font-bold">Launching is for the Club.</h2>
-            <p className="mt-1 text-muted">Hold {CLUB.minHold.toLocaleString("en-US")} ${CLUB.symbol} to launch tokens, chat without limits and get higher API limits.</p>
+            <p className="mt-1 text-muted">{CLUB.token ? `Hold ${CLUB.minHold.toLocaleString("en-US")} $${CLUB.symbol} to launch tokens, chat without limits and get higher API limits.` : "Club members launch tokens, chat without limits and get higher API limits. Membership opens with the official Kekr token, coming soon."}</p>
           </div>
           <div className="flex gap-3">
             <Link href="/chat" className="btn btn-primary">Open chat</Link>

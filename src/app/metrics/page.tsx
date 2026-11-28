@@ -3,28 +3,28 @@
 import { PageHeader, PageShell } from "@/components/Page";
 
 import { useQuery } from "@tanstack/react-query";
-import { fmtNum, fmtUsd } from "@/lib/format";
+import { fmtUsd } from "@/lib/format";
 
-interface M { ethUsd: number; totalTokens: number; launches24h: number; graduated: number; totalMarketCapUsd: number; raisedEth: number; creators: number; appLaunches: number; days: { day: string; launches: number }[] }
+interface M { nativeUsd: number; totalTokens: number; launches24h: number; holders: number; volumeUsd: number; volume24hUsd: number; feesUsd: number; swaps24h: number; appLaunches: number; days: { day: string; launches: number }[] }
 
 export default function Metrics() {
   const { data } = useQuery({ queryKey: ["metrics"], queryFn: async () => (await (await fetch("/api/metrics")).json()) as M, refetchInterval: 60_000 });
   const max = Math.max(1, ...(data?.days.map((d) => d.launches) ?? [1]));
   const tiles = data
     ? [
-        ["Tokens indexed", data.totalTokens.toLocaleString()],
-        ["Launched in 24h", data.launches24h.toLocaleString()],
-        ["Graduated", data.graduated.toLocaleString()],
-        ["Unique creators", data.creators.toLocaleString()],
-        ["Combined market cap", fmtUsd(data.totalMarketCapUsd)],
-        ["ETH raised on curves", `${fmtNum(data.raisedEth)} ETH`],
-        ["Launched via Kekr", data.appLaunches.toLocaleString()],
-        ["ETH price", fmtUsd(data.ethUsd)],
+        ["Tokens launched", data.totalTokens.toLocaleString("en-US")],
+        ["Launched in 24h", data.launches24h.toLocaleString("en-US")],
+        ["Volume 24h", fmtUsd(data.volume24hUsd)],
+        ["Trades 24h", data.swaps24h.toLocaleString("en-US")],
+        ["Total volume", fmtUsd(data.volumeUsd)],
+        ["Fees paid", fmtUsd(data.feesUsd)],
+        ["Holders", data.holders.toLocaleString("en-US")],
+        ["HYPE price", fmtUsd(data.nativeUsd)],
       ]
     : [];
   return (
     <PageShell>
-      <PageHeader eyebrow="Metrics" title="Launchpad activity" description="Network wide numbers for the last two weeks of launches, refreshed every minute." />
+      <PageHeader eyebrow="Metrics" title="Launchpad activity" description="Launchpad wide numbers on Elysium, with launches per day for the last two weeks. Refreshed every minute." />
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line md:grid-cols-4">
         {(tiles.length ? tiles : Array.from({ length: 8 }).map(() => ["…", "…"])).map(([k, v], i) => (
           <div key={i} className="bg-panel p-5"><div className="label">{k}</div><div className="display text-2xl font-bold">{v}</div></div>

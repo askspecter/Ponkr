@@ -41,7 +41,7 @@ export default function Terms() {
       toc={toc}
     >
       <Callout kind="warn" title="Summary of the essentials">
-        Kekr is non custodial software. You control your wallet and you sign every transaction. Digital assets, and tokens launched on bonding curves in particular, are highly volatile and can lose all of their value. Nothing on Kekr is financial, legal or tax advice.
+        Kekr is non custodial software. You control your wallet and you sign every transaction. Digital assets, and newly launched tokens in particular, are highly volatile and can lose all of their value. Nothing on Kekr is financial, legal or tax advice.
       </Callout>
 
       <section id="acceptance">
@@ -63,10 +63,10 @@ export default function Terms() {
 
       <section id="service">
         <h2>3. The service</h2>
-        <p>Kekr provides an interface and an AI agent that help you research, trade and launch tokens on Robinhood Chain. The Service includes:</p>
+        <p>Kekr provides an interface and an AI agent that help you research, trade and launch tokens on Elysium, a rollup that settles to HyperEVM. The Service includes:</p>
         <ul>
           <li>a chat interface where an AI agent reads public chain data and prepares transactions for you to review and sign;</li>
-          <li>an interface to independent launchpad smart contracts that issue tokens with a fixed supply on a bonding curve and later move liquidity to a Uniswap v4 pool;</li>
+          <li>an interface to independent launchpad smart contracts that issue tokens with a fixed supply and place them in a Uniswap v4 pool with the launch liquidity locked;</li>
           <li>dashboards for discovery, portfolio tracking, metrics and creator fees;</li>
           <li>an API, a command line tool and a bot on X.</li>
         </ul>
@@ -88,6 +88,7 @@ export default function Terms() {
         <h2>5. Non custodial service</h2>
         <p>Kekr does not take custody of your digital assets and cannot initiate transactions from your wallet without your authorization. Except for gasless launches, which are sent from a Kekr operated wallet with your chosen fee recipient, every transaction is prepared by the Service and signed by you.</p>
         <p>Blockchain transactions are irreversible. Once a transaction is confirmed we cannot cancel, reverse or refund it. You are solely responsible for reviewing the details your wallet displays before you sign, including amounts, recipients and network fees.</p>
+        <p><strong>Autopilot is the one exception.</strong> If you create an Autopilot wallet, Kekr generates it and keeps its key encrypted on our servers so it can trade under the rules you set, within your daily limit, without asking you each time. Funds you send to it are held in a wallet Kekr controls on your behalf and can only be withdrawn back to the wallet you signed in with. Keep only a budget you are prepared to lose there: a server compromise, a bug or a market move can cost you some or all of it. Autopilot trades are not financial advice and may execute at prices worse than you expect.</p>
       </section>
 
       <section id="agent">
@@ -110,7 +111,7 @@ export default function Terms() {
           <li>the token is not offered as an investment, a security, a share of profits or a promise of returns, and you will not market it as such;</li>
           <li>you are solely responsible for the token, its community and any statements you make about it.</li>
         </ul>
-        <p>Token parameters such as supply, fee recipient and creator tax are fixed by the smart contracts at launch and cannot be changed by Kekr. We may hide tokens from our interface, including tokens that appear to breach these Terms, without affecting their existence onchain.</p>
+        <p>Token parameters such as supply, trading fee and fee recipient are set by the smart contracts at launch and cannot be changed by Kekr. We may hide tokens from our interface, including tokens that appear to breach these Terms, without affecting their existence onchain.</p>
       </section>
 
       <section id="club">
@@ -120,8 +121,8 @@ export default function Terms() {
 
       <section id="fees">
         <h2>9. Fees</h2>
-        <p>Trades and launches are subject to fees enforced by the launchpad smart contracts, including trading fees, an optional creator tax set by each token creator, a short anti snipe tax after launch and a launch fee. You also pay network gas fees. Current rates are described in the <Link href="/docs#fees">documentation</Link>. Fees are paid onchain at the time of the transaction and are not refundable.</p>
-        <p>LLM Gateway credits are prepaid in ETH and converted to a USD balance at the time of payment. Usage is deducted per token at the prices shown in the Service, which may change. Credits are not redeemable for cash, are not transferable, and are not refundable except where required by law.</p>
+        <p>Trades and launches are subject to fees enforced by the launchpad smart contracts, including a trading fee chosen by each token creator, an optional anti-snipe fee on buys in the first minutes after launch, and any launch fee. You also pay network gas fees. Current rates are described in the <Link href="/docs#fees">documentation</Link>. Fees are paid onchain at the time of the transaction and are not refundable.</p>
+        <p>LLM Gateway credits are prepaid in HYPE and converted to a USD balance at the time of payment. Usage is deducted per token at the prices shown in the Service, which may change. Credits are not redeemable for cash, are not transferable, and are not refundable except where required by law.</p>
       </section>
 
       <section id="api">
@@ -150,7 +151,7 @@ export default function Terms() {
 
       <section id="third-party">
         <h2>13. Third party services</h2>
-        <p>The Service relies on third parties, including Robinhood Chain, the launchpad smart contracts, Uniswap, wallet and authentication providers, AI model providers, RPC providers and IPFS. We do not control and are not responsible for these services, their availability or their terms. Your use of them may be subject to their own terms and policies.</p>
+        <p>The Service relies on third parties, including Elysium and its operators, HyperEVM, the launchpad smart contracts and their operators, Uniswap, wallet and authentication providers, AI model providers, RPC providers and IPFS. We do not control and are not responsible for these services, their availability or their terms. Your use of them may be subject to their own terms and policies.</p>
       </section>
 
       <section id="risk">
@@ -158,7 +159,8 @@ export default function Terms() {
         <p>Using the Service involves significant risk. By using it you acknowledge that:</p>
         <ul>
           <li><strong>Volatility.</strong> Token prices can move extremely fast and can fall to zero.</li>
-          <li><strong>Speculation.</strong> Most tokens launched on bonding curves have no intrinsic value and no ongoing development.</li>
+          <li><strong>A young network.</strong> Elysium is new. Its operators may change, pause or reset it, and transactions reach it through an inbox on HyperEVM, so they can wait in public before they run.</li>
+          <li><strong>Speculation.</strong> Most newly launched tokens have no intrinsic value and no ongoing development.</li>
           <li><strong>Smart contracts.</strong> Contracts may contain bugs or be exploited, which may result in loss of funds.</li>
           <li><strong>Network.</strong> Blockchains can experience congestion, outages, reorganizations or changes that affect transactions.</li>
           <li><strong>Regulation.</strong> Laws applying to digital assets are evolving and may affect your ability to use the Service.</li>
