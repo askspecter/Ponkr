@@ -6,6 +6,9 @@ export const BRAND = {
   twitter: "kekr_app",
 };
 
+/** Ignores the Robinhood Chain $KEKR address if it is still set in the environment. */
+const officialToken = (a?: string) => (a && a.toLowerCase() !== "0xacf1d42dcd5f48c724be493bd7cc14b671d1e788" ? a : undefined);
+
 /** Ignores RPC settings left over from the Robinhood Chain deployment. */
 export const elysiumRpc = (url?: string) => (url && !/robinhood/i.test(url) ? url : undefined);
 
@@ -52,8 +55,8 @@ export const CONTRACTS = {
  * so the team can launch the official token itself.
  */
 export const CLUB = {
-  /** Not launched yet: until it is, only CLUB_ALLOWLIST wallets count as Club. */
-  token: (process.env.NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS || "") as Address | "",
+  /** $KEKR on Elysium. */
+  token: (officialToken(process.env.NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS) || "0xadC813F33A3417e3e8c77D1cE27f86810F53F21c") as Address | "",
   symbol: process.env.NEXT_PUBLIC_OFFICIAL_TOKEN_SYMBOL || "KEKR",
   minHold: Number(process.env.NEXT_PUBLIC_CLUB_MIN_HOLD || 1_000_000),
   freeMessagesPerDay: Number(process.env.FREE_MESSAGES_PER_DAY || 5),

@@ -42,7 +42,7 @@ Variabel penting (`.env.example`):
   Di dashboard Privy aktifkan metode login tersebut dan tambahkan domain Anda. Tanpa app id, app memakai wallet browser (untuk dev lokal).
 - `PINATA_JWT` : upload logo ke IPFS.
 - `DEPLOYER_PRIVATE_KEY` : wallet platform untuk launch gas-free (isi sedikit HYPE di Elysium). Kosongkan untuk mematikan.
-- `NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS`, `NEXT_PUBLIC_OFFICIAL_TOKEN_SYMBOL`, `NEXT_PUBLIC_CLUB_MIN_HOLD` : token resmi dan syarat Club. Saat ini belum ada token resmi, jadi hanya wallet di `CLUB_ALLOWLIST` yang bisa launch. Isi alamat token baru di sini saat sudah live.
+- `NEXT_PUBLIC_OFFICIAL_TOKEN_ADDRESS`, `NEXT_PUBLIC_OFFICIAL_TOKEN_SYMBOL`, `NEXT_PUBLIC_CLUB_MIN_HOLD` : token resmi dan syarat Club. Default sudah $KEKR di Elysium `0xadC813F33A3417e3e8c77D1cE27f86810F53F21c` dengan syarat hold 1.000.000, jadi tidak perlu diisi.
 - `NEXT_PUBLIC_EXPLORER_URL` (opsional) : block explorer Elysium. Tanpa ini, link transaksi disembunyikan.
   Selama alamat token resmi belum diisi, hanya wallet di `CLUB_ALLOWLIST` yang dianggap Club, supaya tim bisa me-launch token resmi itu sendiri.
 - Catatan: pembatasan ini berlaku di semua jalur Kekr (web, agen, API, X). Kontrak launchpad di chain sendiri tetap terbuka,
